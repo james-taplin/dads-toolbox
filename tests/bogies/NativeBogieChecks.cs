@@ -114,6 +114,10 @@ public static class NativeBogieChecks
             RunCase("cleanup failure ownership and retry", CleanupFailureChecks);
             RunCase("native discovery and constraints", DiscoveryChecks);
             RunCase("native geometry and animation", GeometryChecks);
+            RunCase("external visibility and coupler ownership", VisibilityChecks);
+            RunCase("native camera visibility scopes", CameraVisibilityChecks);
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TOOLBOX_BOGIE_S060")))
+                RunCase("Rearranged S060 hide and restore", S060VisibilityChecks);
             RunCase("yielded mapping cancellation and retry", CancellationChecks);
             RunCase("native skin and yielded skeleton replacement", SkinChecks);
             RunCase("world, callbacks and deletion", RuntimeChecks);
@@ -148,13 +152,16 @@ public static class NativeBogieChecks
         var patch = New(harmony.GetType("HarmonyLib.Harmony", true), "dads-toolbox-fixture.bogies"); patches.Add(patch);
         var hm = New(harmony.GetType("HarmonyLib.HarmonyMethod", true), typeof(NativeBogieChecks).GetMethod("FixtureBehaviour", BF));
         var method = patch.GetType().GetMethod("Patch");
-        foreach (string name in new[] { "TrainCar", "Bogie", "CarSpawner" })
+        foreach (string name in new[] { "TrainCar", "Bogie", "CarSpawner", "Coupler", "ChainCouplerInteraction", "VisualCouplerInit", "CouplingHoseRig" })
             foreach (string callback in new[] { "Awake", "Start", "OnEnable", "OnDisable", "OnDestroy" })
             {
                 var target = T(name).GetMethod(callback, BF);
                 if (target == null || target.IsAbstract || target.GetParameters().Length != 0) continue;
                 var args = new object[method.GetParameters().Length]; args[0] = target; args[1] = hm; method.Invoke(patch, args);
             }
+        var cameraGetter = T("PlayerManager").GetProperty("ActiveCamera", BF).GetGetMethod(true);
+        var cameraPrefix = New(harmony.GetType("HarmonyLib.HarmonyMethod", true), typeof(NativeBogieChecks).GetMethod("SelectFixtureCamera", BF));
+        var cameraPatch = new object[method.GetParameters().Length]; cameraPatch[0] = cameraGetter; cameraPatch[1] = cameraPrefix; method.Invoke(patch, cameraPatch);
         var failure = New(harmony.GetType("HarmonyLib.HarmonyMethod", true), typeof(NativeBogieChecks).GetMethod("MaybeThrowShutdown", BF));
         var shutdown = new object[method.GetParameters().Length]; shutdown[0] = Runtime.GetMethod("Shutdown", BF); shutdown[1] = failure; method.Invoke(patch, shutdown);
     }
@@ -179,6 +186,10 @@ public static class NativeBogieChecks
     static bool Active(object module) => (bool)Property(module, "Active");
     static Component RuntimeOf(object module) => Get(module, "runtime") as Component;
     static int CameraCallbacks() => Camera.onPreCull == null ? 0 : Camera.onPreCull.GetInvocationList().Count(d => d.Method.DeclaringType == Runtime);
+    static int PostCameraCallbacks() => Camera.onPostRender == null ? 0 : Camera.onPostRender.GetInvocationList().Count(d => d.Method.DeclaringType == Runtime);
+    static Camera fixtureActiveCamera;
+    static bool SelectFixtureCamera(ref Camera __result)
+    { if (!fixtureActiveCamera) return true; __result = fixtureActiveCamera; return false; }
 
     static void ModuleChecks()
     {
@@ -283,6 +294,183 @@ public static class NativeBogieChecks
         }
         finally { Call(proxy, "Dispose"); }
         Check(!f.renderer.forceRenderingOff && !((GameObject)Property(proxy, "Container")).activeSelf, "disposing presented proxy restores original renderer and synchronously hides container");
+    }
+    static void EndPresentationIfAvailable(object proxy)
+    { proxy.GetType().GetMethod("EndPresentation", BF)?.Invoke(proxy, null); }
+    static bool CopiesHidden(object proxy) => ((IEnumerable)Property(proxy, "ProxyRenderers")).Cast<Renderer>().All(r => !r.enabled);
+    static void VisibilityChecks()
+    {
+        var f = new Fixture("External coupler visibility"); var proxy = f.Proxy();
+        try
+        {
+            f.Sample(); Call(proxy, "Present", 1.02f, false, true); EndPresentationIfAvailable(proxy);
+            f.renderer.forceRenderingOff = true; // Same native API used by another mod after mapping.
+            Call(proxy, "Present", 1.03f, false, true);
+            Check(CopiesHidden(proxy), "external forceRenderingOff after mapping hides the visual copy");
+            EndPresentationIfAvailable(proxy);
+            Check(f.renderer.forceRenderingOff, "ending presentation preserves the external hidden state");
+            Call(proxy, "Dispose");
+            Check(f.renderer.forceRenderingOff, "feature cleanup does not resurrect a renderer hidden by another mod");
+        }
+        finally { Call(proxy, "Dispose"); }
+        var toggled = new Fixture("External visibility round trip"); var toggledProxy = toggled.Proxy();
+        try
+        {
+            toggled.Sample(); Call(toggledProxy, "Present", 1.02f, false, true); Call(toggledProxy, "EndPresentation");
+            Check(!toggled.renderer.forceRenderingOff && CopiesHidden(toggledProxy), "camera end restores native visibility and disables copies between renders");
+            toggled.renderer.enabled = false; Call(toggledProxy, "Present", 1.03f, false, true);
+            Check(CopiesHidden(toggledProxy) && !toggled.renderer.enabled, "external Renderer.enabled=false remains authoritative");
+            Call(toggledProxy, "EndPresentation"); toggled.renderer.enabled = true;
+            toggled.renderer.forceRenderingOff = true; Call(toggledProxy, "Present", 1.04f, false, true);
+            Check(CopiesHidden(toggledProxy), "external hiding stays authoritative across repeated presentation");
+            Call(toggledProxy, "EndPresentation"); toggled.renderer.forceRenderingOff = false;
+            Call(toggledProxy, "Present", 1.05f, false, true);
+            Check(!CopiesHidden(toggledProxy) && toggled.renderer.forceRenderingOff, "external unhide resumes smoothing without remapping");
+            Call(toggledProxy, "EndPresentation"); toggled.root.SetActive(false);
+            Call(toggledProxy, "Present", 1.06f, false, true);
+            Check(CopiesHidden(toggledProxy) && !toggled.renderer.forceRenderingOff, "inactive source hierarchy never presents a visible copy");
+            Call(toggledProxy, "EndPresentation"); toggled.root.SetActive(true);
+            Call(toggledProxy, "Present", 1.07f, false, true); Call(toggledProxy, "EndPresentation");
+            Object.DestroyImmediate(toggled.renderer); bool replaced = false;
+            try { Call(toggledProxy, "Present", 1.08f, false, true); }
+            catch (Exception ex) { replaced = ex.GetType() == Core("VisualLayoutChangedException"); }
+            Call(toggledProxy, "Dispose");
+            Check(replaced && !((GameObject)Property(toggledProxy, "Container")).activeSelf, "removed source renderer discards stale copies through replacement cleanup");
+        }
+        finally { Call(toggledProxy, "Dispose"); }
+        var native = new Fixture("Native coupling stays native");
+        native.root.SetActive(false);
+        var coupling = new GameObject("Gameplay coupler"); coupling.transform.SetParent(native.owner.transform, false);
+        coupling.AddComponent(T("Coupler"));
+        coupling.AddComponent<MeshFilter>().sharedMesh = native.mesh; var couplingRenderer = coupling.AddComponent<MeshRenderer>();
+        var visual = coupling.AddComponent(T("VisualCouplerInit"));
+        var detached = new List<Renderer>();
+        foreach (string part in new[] { "chain", "hoses" })
+        {
+            var node = new GameObject("Reparented " + part); node.transform.SetParent(native.owner.transform, false);
+            node.AddComponent<MeshFilter>().sharedMesh = native.mesh; detached.Add(node.AddComponent<MeshRenderer>());
+            Set(visual, part, node.transform);
+        }
+        native.root.SetActive(true);
+        var layout = New(Core("VisualLayout+Layout")); Set(layout, "car", native.car); Drain((IEnumerator)Call(Core("VisualLayout"), "Discover", layout));
+        var nativeProxy = New(Core("VisualSmoother"), layout);
+        try
+        {
+            Drain((IEnumerator)Call(nativeProxy, "BuildSteps"));
+            Check(!(bool)Call(nativeProxy, "Owns", couplingRenderer) && (bool)Call(nativeProxy, "Owns", native.renderer), "native Coupler hierarchy is excluded while ordinary bogie meshes still map");
+            Check(detached.All(r => !(bool)Call(nativeProxy, "Owns", r)), "native coupling references exclude reparented chain and hose renderers");
+            var watch = ((IList)Get(layout, "watches")).Cast<object>().Single(w => (Transform)Get(w, "source") == coupling.transform);
+            var components = coupling.GetComponents<Component>().ToList();
+            int before = (int)Call(Core("VisualLayout"), "Fingerprint", components, nativeProxy);
+            Set(visual, "hoses", null);
+            Check(before != (int)Call(Core("VisualLayout"), "Fingerprint", components, nativeProxy), "changed native hose ownership invalidates the cached layout");
+        }
+        finally { Call(nativeProxy, "Dispose"); }
+    }
+    static void S060VisibilityChecks()
+    {
+        string path = Environment.GetEnvironmentVariable("TOOLBOX_BOGIE_S060");
+        var s060 = Assembly.LoadFrom(path); report.AppendLine("S060 SHA256: " + Hash(path));
+        var f = new Fixture("S060 copied rear gear"); var proxy = f.Proxy();
+        var editsType = s060.GetType("RearrangedS060.S060TenderBody+Edits", true);
+        var edits = Activator.CreateInstance(editsType, true);
+        Component watcher = null;
+        try
+        {
+            f.Sample(); Call(proxy, "Present", 1.02f, false, true); Call(proxy, "EndPresentation");
+            editsType.GetMethod("Hide", BF, null, new[] { typeof(Renderer) }, null).Invoke(edits, new object[] { f.renderer });
+            Call(proxy, "Present", 1.03f, false, true);
+            Check(CopiesHidden(proxy) && f.renderer.enabled && f.renderer.forceRenderingOff,
+                "actual S060 one-time Hide(Renderer) hides an already mapped copy");
+            Call(proxy, "EndPresentation"); Call(edits, "Restore");
+            Call(proxy, "Present", 1.04f, false, true);
+            Check(!CopiesHidden(proxy), "actual S060 Restore resumes presentation without a rebuild");
+            Call(proxy, "EndPresentation");
+            watcher = f.root.AddComponent(s060.GetType("RearrangedS060.S060TenderRearGear", true));
+            Set(watcher, "Roots", new[] { f.owner.transform }); Call(watcher, "Refresh");
+            Call(proxy, "Present", 1.05f, false, true);
+            Check(!f.renderer.enabled && f.renderer.forceRenderingOff && CopiesHidden(proxy),
+                "actual S060 rear-gear watcher hides mapped meshes through both native visibility flags");
+            Call(proxy, "EndPresentation"); Call(proxy, "Dispose");
+            var rope = new GameObject("Late native hose rope"); rope.transform.SetParent(f.owner.transform, false);
+            rope.AddComponent<MeshFilter>().sharedMesh = f.mesh; var ropeRenderer = rope.AddComponent<MeshRenderer>();
+            ((IList)Get(f.layout, "renderers")).Add(ropeRenderer); proxy = f.Proxy();
+            Call(watcher, "Refresh"); Call(proxy, "Present", 1.06f, false, true);
+            Check(!ropeRenderer.enabled && ropeRenderer.forceRenderingOff && CopiesHidden(proxy),
+                "actual S060 watcher discovers and hides a later-created mapped hose rope");
+            Call(proxy, "EndPresentation"); Call(watcher, "Dispose"); watcher = null;
+            Check(f.renderer.enabled && !f.renderer.forceRenderingOff && ropeRenderer.enabled && !ropeRenderer.forceRenderingOff,
+                "actual S060 watcher restores native visibility without capturing Toolbox camera suppression");
+            Call(proxy, "Present", 1.07f, false, true);
+            Check(!CopiesHidden(proxy), "restored S060 gear can present again");
+        }
+        finally
+        {
+            Call(proxy, "EndPresentation");
+            if (watcher) Call(watcher, "Dispose");
+            Call(edits, "Restore"); Call(proxy, "Dispose");
+        }
+    }
+    static void CameraVisibilityChecks()
+    {
+        var f = new Fixture("Native camera scope car"); var proxy = f.Proxy();
+        f.Sample(); Call(proxy, "Present", 1.02f, false, true); Call(proxy, "EndPresentation");
+        var runtime = NewRuntime();
+        var live = New(Core("VisualRuntime+LiveCar")); Set(live, "car", f.car); Set(live, "smoother", proxy);
+        ((IList)Get(runtime, "active")).Add(live); ((IDictionary)Get(runtime, "cars"))[f.car] = live;
+        var primary = Keep(new GameObject("Fixture player camera")).AddComponent<Camera>();
+        var nested = Keep(new GameObject("Fixture icon camera")).AddComponent<Camera>();
+        var target = Keep(new RenderTexture(16, 16, 16));
+        primary.targetTexture = target; nested.targetTexture = target; primary.cullingMask = nested.cullingMask = 0;
+        bool nesting = false, externalHidden = false; int primaryCalls = 0, nestedCalls = 0, postCalls = 0;
+        Camera.CameraCallback before = camera =>
+        {
+            if (camera == primary)
+            {
+                primaryCalls++;
+                Check(externalHidden ? CopiesHidden(proxy) : !CopiesHidden(proxy) && f.renderer.forceRenderingOff,
+                    "native camera pre-cull uses the source's current visibility");
+                if (!nesting && !externalHidden)
+                {
+                    nesting = true; nested.Render();
+                    Check(f.renderer.forceRenderingOff && !CopiesHidden(proxy), "nested camera completion resumes outer presentation");
+                }
+            }
+            if (camera == nested)
+            { nestedCalls++; Check(!f.renderer.forceRenderingOff && CopiesHidden(proxy), "nested non-player camera sees native visuals without duplicate copies"); }
+        };
+        Camera.CameraCallback after = camera =>
+        {
+            if (camera != primary) return;
+            postCalls++;
+            Check(f.renderer.forceRenderingOff == externalHidden && CopiesHidden(proxy), "native post-render restores external visibility and hides copies");
+        };
+        int preCount = CameraCallbacks(), postCount = PostCameraCallbacks();
+        fixtureActiveCamera = primary;
+        try
+        {
+            Call(runtime, "OnEnable"); Set(runtime, "presentedFrame", Time.frameCount);
+            Check(CameraCallbacks() == preCount + 1 && PostCameraCallbacks() == postCount + 1, "runtime owns both native pre-cull and post-render callbacks");
+            Camera.onPreCull += before; Camera.onPostRender += after;
+            int samples = (int)Property(Get(f.binding, "History"), "Samples");
+            primary.Render(); primary.Render();
+            Check(primaryCalls == 2 && nestedCalls == 1 && postCalls == 2, "real manual renders pair camera callbacks including nested and repeated same-frame cameras");
+            Check((int)Property(Get(f.binding, "History"), "Samples") == samples, "nested and repeated renders do not resample the native pose");
+            externalHidden = true; f.renderer.forceRenderingOff = true; primary.Render();
+            Check(f.renderer.forceRenderingOff && CopiesHidden(proxy), "external hide between real camera renders survives the full next render");
+            externalHidden = false; f.renderer.forceRenderingOff = false;
+            Call(runtime, "BeforeCamera", primary);
+            Check(f.renderer.forceRenderingOff, "interrupted-camera setup acquires suppression");
+            Call(runtime, "OnDisable");
+            Check(!f.renderer.forceRenderingOff && CopiesHidden(proxy) && ((IList)Get(runtime, "cameraScopes")).Count == 0,
+                "disabling during a camera scope restores native rendering and clears scopes");
+            Check(CameraCallbacks() == preCount && PostCameraCallbacks() == postCount, "disable unsubscribes both native camera callbacks");
+        }
+        finally
+        {
+            Camera.onPreCull -= before; Camera.onPostRender -= after; fixtureActiveCamera = null;
+            Call(runtime, "Shutdown"); Call(proxy, "Dispose");
+        }
     }
     static Component NewRuntime()
     {

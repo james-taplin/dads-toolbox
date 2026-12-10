@@ -2,6 +2,7 @@ param(
     [string]$ToolboxDll,
     [string]$GamePath = 'B:\SteamLibrary\steamapps\common\Derail Valley',
     [string]$StandaloneDll = 'B:\SteamLibrary\steamapps\common\Derail Valley\Mods\DVLocoBogieVisuals\DVLocoBogieVisuals.dll',
+    [string]$S060Dll,
     [string]$EditorPath = 'B:\Games\Unity 2019.4.40f1\Editor\Unity.exe',
     [int]$TimeoutSeconds = 240
 )
@@ -25,6 +26,8 @@ $env:TOOLBOX_BOGIE_OUT = [IO.Path]::GetFullPath($taskEvidence)
 $env:TOOLBOX_GAME_PATH = [IO.Path]::GetFullPath($GamePath)
 $env:TOOLBOX_FIXTURE_DLL = [IO.Path]::GetFullPath($ToolboxDll)
 $env:TOOLBOX_BOGIE_STANDALONE = [IO.Path]::GetFullPath($StandaloneDll)
+$env:TOOLBOX_BOGIE_S060 = if ($S060Dll) { (Resolve-Path -LiteralPath $S060Dll).Path } else { '' }
+$taskS060Hash = if ($S060Dll) { (Get-FileHash -LiteralPath $S060Dll).Hash } else { '' }
 $taskVerdict = Join-Path $taskEvidence 'native-fixture-checks.txt'
 $taskResult = Join-Path $taskEvidence 'result.json'
 foreach ($taskPrevious in @($taskVerdict,$taskResult)) {
@@ -43,7 +46,9 @@ $taskCounts = Get-Content -LiteralPath $taskResult -Raw | ConvertFrom-Json
 Write-Output $taskChecks
 if ($taskProcess.ExitCode -ne 0 -or $taskCounts.failed -ne 0 -or $taskCounts.passed -lt 35) { throw 'Native bogie fixture failed.' }
 if ((Get-FileHash -LiteralPath $ToolboxDll).Hash -ne $taskInitialHash -or -not $taskChecks.Contains('Toolbox SHA256: ' + $taskInitialHash)) { throw 'Toolbox binary changed during bogie checks.' }
+if ($S060Dll -and ((Get-FileHash -LiteralPath $S060Dll).Hash -ne $taskS060Hash -or -not $taskChecks.Contains('S060 SHA256: ' + $taskS060Hash))) { throw 'S060 input differs from its executed fixture.' }
 $taskInputs = @($PSCommandPath,(Join-Path $PSScriptRoot 'NativeBogieChecks.cs'),$StandaloneDll,$taskVerdict,$taskResult)
+if ($S060Dll) { $taskInputs += (Resolve-Path -LiteralPath $S060Dll).Path }
 $taskInputs += Get-ChildItem -LiteralPath (Join-Path $taskRoot 'src') -File | Where-Object { $_.Name -like '*Bogie*.cs' -or $_.Name -in @('Main.cs') } | Select-Object -ExpandProperty FullName
 $taskInputs += @(Get-ChildItem -LiteralPath (Join-Path $GamePath 'DerailValley_Data\Managed') -File -Filter '*.dll' | Where-Object { $_.Name -in @('Assembly-CSharp.dll','DV.Utils.dll','DV.ThingTypes.dll','WorldStreamer.dll','UnityEngine.CoreModule.dll','UnityEngine.PhysicsModule.dll','UnityEngine.AnimationModule.dll') } | Select-Object -ExpandProperty FullName)
 $taskInputs += @('UnityModManager.dll','0Harmony.dll') | ForEach-Object { Join-Path $GamePath ('DerailValley_Data\Managed\UnityModManager\' + $_) }

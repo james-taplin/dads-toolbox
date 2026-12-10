@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — 1.0.0-rc.5
+
+- Bogie copies now respect other mods hiding or replacing native renderers, including Rearranged S060 tender gear.
+- Keep native coupling, buffer and hose hierarchies out of bogie smoothing. Restore visibility after each camera render.
+
 ## [1.0.0-rc.4](https://github.com/james-taplin/dads-toolbox/releases/tag/1.0.0-rc.4) — 3 November 2026
 
 Public release candidate with eight independently switchable feature groups.

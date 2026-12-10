@@ -119,7 +119,7 @@ namespace DadsToolbox.BogieVisuals
             public bool hadPropertyBlock;
             public VisualBinding owner;
             public Material[] materials;
-            public bool originalForceOff;
+            public bool readyForCamera, suppressedForCamera;
             public readonly MaterialPropertyBlock block=new MaterialPropertyBlock();
         }
         sealed class LodCopy { public LODGroup source,copy; public int fingerprint; }
@@ -131,7 +131,7 @@ namespace DadsToolbox.BogieVisuals
         readonly Dictionary<Transform,Transform> copies=new Dictionary<Transform,Transform>();
         readonly List<VisualBinding> bindings;
         readonly GameObject container;
-        bool disposed;
+        bool disposed, presenting;
         public int MeshCount { get { return meshes.Count; } }
         public int UnsupportedCount { get { return unsupported.Count; } }
         public bool Owns(Renderer renderer) { return owned.Contains(renderer); }
@@ -174,13 +174,12 @@ namespace DadsToolbox.BogieVisuals
                 bool ambiguous=false;
                 foreach(var root in layout.nativeOnly) if(renderer.transform==root || renderer.transform.IsChildOf(root)) ambiguous=true;
                 if(ambiguous)
-                { unsupported.Add("AMBIGUOUS_CONSTRAINT_OWNER "+PathOf(renderer.transform)); yield return null; continue; }
+                { unsupported.Add("NATIVE_ONLY_OWNER "+PathOf(renderer.transform)); yield return null; continue; }
                 var meshRenderer=renderer as MeshRenderer;
                 var skin=renderer as SkinnedMeshRenderer;
                 if(renderer.forceRenderingOff)
                 { unsupported.Add("NATIVE_HIDDEN "+PathOf(renderer.transform)); yield return null; continue; }
-                var entry=new MeshCopy {source=renderer,owner=binding,materials=renderer.sharedMaterials,
-                    originalForceOff=renderer.forceRenderingOff};
+                var entry=new MeshCopy {source=renderer,owner=binding,materials=renderer.sharedMaterials};
                 if(meshRenderer)
                 {
                     var filter=renderer.GetComponent<MeshFilter>();
@@ -385,6 +384,7 @@ namespace DadsToolbox.BogieVisuals
         public void Present(float time,bool paused,bool takeOver=true)
         {
             if(disposed) return;
+            EndPresentation();
             // Parents precede children. The source hierarchy, including animation and scale,
             // is copied exactly; only the proxy bogie/consumer root gets a pose adjustment.
             foreach(var node in nodes)
@@ -436,7 +436,7 @@ namespace DadsToolbox.BogieVisuals
                 if(!mesh.source || (!mesh.sourceSkin && !mesh.sourceFilter))
                     throw new VisualLayoutChangedException("Visual mesh was replaced.");
                 if(!mesh.copy) throw new InvalidOperationException("Visual proxy renderer was destroyed.");
-                bool show=takeOver && mesh.owner.Available && mesh.owner.History.Ready && mesh.source.gameObject.activeInHierarchy;
+                mesh.readyForCamera=takeOver && mesh.owner.Available && mesh.owner.History.Ready;
                 if(mesh.sourceSkin)
                 {
                     var skin=mesh.sourceSkin; var copy=mesh.copySkin;
@@ -466,11 +466,48 @@ namespace DadsToolbox.BogieVisuals
                     }
                 }
                 mesh.hadPropertyBlock=hasBlock;
-                bool enabled=show && mesh.source.enabled;
-                if(mesh.copy.enabled!=enabled) mesh.copy.enabled=enabled;
-                bool forceOff=show || mesh.originalForceOff;
-                if(mesh.source.forceRenderingOff!=forceOff) mesh.source.forceRenderingOff=forceOff;
             }
+            BeginPresentation();
+        }
+
+        // Native visibility is authoritative between camera renders. Keeping our
+        // suppression there would make another mod's true -> true hide request
+        // indistinguishable from our own flag and resurrect its hidden copy.
+        public void BeginPresentation()
+        {
+            if(disposed) return;
+            EndPresentation();
+            presenting=true; // Cleanup must also work after a partially failed begin.
+            foreach(var mesh in meshes)
+            {
+                if(!mesh.source || (!mesh.sourceSkin && !mesh.sourceFilter))
+                    throw new VisualLayoutChangedException("Visual mesh was replaced.");
+                if(!mesh.copy) throw new InvalidOperationException("Visual proxy renderer was destroyed.");
+                bool show=mesh.readyForCamera && mesh.owner.Available && mesh.source.enabled &&
+                    mesh.source.gameObject.activeInHierarchy && !mesh.source.forceRenderingOff;
+                mesh.copy.enabled=show;
+                if(show)
+                {
+                    mesh.source.forceRenderingOff=true;
+                    mesh.suppressedForCamera=true;
+                }
+            }
+        }
+
+        public void EndPresentation()
+        {
+            if(!presenting) return;
+            foreach(var mesh in meshes)
+            {
+                // Only restore a flag we actually acquired for this camera.
+                if(mesh.suppressedForCamera)
+                {
+                    if(mesh.source && mesh.source.forceRenderingOff) mesh.source.forceRenderingOff=false;
+                    mesh.suppressedForCamera=false;
+                }
+                if(mesh.copy) mesh.copy.enabled=false;
+            }
+            presenting=false;
         }
 
         static void CopyLod(LODGroup source,LODGroup target)
@@ -485,11 +522,7 @@ namespace DadsToolbox.BogieVisuals
         public void Dispose()
         {
             if(disposed) return;
-            foreach(var mesh in meshes)
-            {
-                if(mesh.source) mesh.source.forceRenderingOff=mesh.originalForceOff;
-                if(mesh.copy) mesh.copy.enabled=false;
-            }
+            EndPresentation();
             if(container) { container.SetActive(false); UnityEngine.Object.Destroy(container); }
             nodes.Clear(); meshes.Clear(); lods.Clear(); copies.Clear();
             disposed=true; // A failed restoration remains retryable by the Toolbox host.

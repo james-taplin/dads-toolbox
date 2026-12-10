@@ -34,3 +34,18 @@ it is retained separately and is not presented as native integration validation.
 Visual quality, real vehicle layouts, automatic constraint evaluation, rerailing,
 gameplay performance and GPU draws
 still require in-game acceptance. These checks do not certify universal coverage.
+
+## Visibility and coupling regression
+
+The current checks also exercise external `forceRenderingOff`/`enabled` changes,
+removal and restoration, native coupling exclusions (including reparented chain
+and hose references), and real manual `Camera.Render` callbacks. Nested and
+repeated same-frame cameras must restore native visibility without adding pose
+samples. Interrupted presentation and module shutdown must remove both camera
+callbacks and restore only Toolbox's own temporary suppression.
+
+Pass `-S060Dll <RearrangedS060.dll>` to include its actual tender `Hide`/`Restore`
+and rear-gear watcher methods, including later-created hose renderers. This
+optional fixture input adds no S060 dependency to Toolbox. Geometry remains
+synthetic; these checks do not run an S060 conversion or validate physical
+coupling. The input DLL's hash is recorded and checked before/after execution.

@@ -26,14 +26,17 @@ namespace DadsToolbox.BogieVisuals
             public bool loggedPresentation;
             public void Dispose() { if(smoother!=null) smoother.Dispose(); }
         }
+        struct CameraScope { public Camera camera; public bool present; }
         readonly Dictionary<TrainCar,LiveCar> cars=new Dictionary<TrainCar,LiveCar>();
         readonly List<LiveCar> active=new List<LiveCar>();
         readonly Dictionary<TrainCar,float> retryAfter=new Dictionary<TrainCar,float>();
         readonly Queue<TrainCar> pending=new Queue<TrainCar>();
         readonly HashSet<TrainCar> queued=new HashSet<TrainCar>();
         readonly List<TrainCar> refreshScratch=new List<TrainCar>();
+        readonly List<CameraScope> cameraScopes=new List<CameraScope>();
         CarSpawner spawner;
-        int registryIndex,maintenanceIndex,presentedFrame=-1;
+        int registryIndex,maintenanceIndex,presentedFrame=-1,cameraFrame=-1;
+        bool rendering;
         Camera[] views=new Camera[0]; int viewCount;
         float camerasAt;
         Vector3 origin;
@@ -59,12 +62,12 @@ namespace DadsToolbox.BogieVisuals
             return false;
         }
         void OnEnable()
-        { Camera.onPreCull+=BeforeCamera; origin=WorldMover.currentMove; StartCoroutine(SampleAfterPhysics()); }
+        { Camera.onPreCull+=BeforeCamera; Camera.onPostRender+=AfterCamera; origin=WorldMover.currentMove; StartCoroutine(SampleAfterPhysics()); }
         // The Toolbox host must restore native rendering synchronously, including
         // EditMode hosts where setting enabled does not dispatch OnDisable.
         public void Shutdown() { enabled=false; OnDisable(); }
         void OnDisable()
-        { Camera.onPreCull-=BeforeCamera; StopAllCoroutines(); ResetWorld(); }
+        { Camera.onPreCull-=BeforeCamera; Camera.onPostRender-=AfterCamera; StopAllCoroutines(); ResetWorld(); }
         void OnDestroy() { OnDisable(); }
         void AttachSpawner(CarSpawner next)
         {
@@ -74,6 +77,7 @@ namespace DadsToolbox.BogieVisuals
         }
         void ResetWorld()
         {
+            EndCameraPresentation(); cameraScopes.Clear(); presentedFrame=cameraFrame=-1;
             if(!ReferenceEquals(spawner,null))
             { spawner.CarSpawned-=OnSpawn; spawner.CarAboutToBeDeleted-=OnDelete; }
             spawner=null; CancelBuild();
@@ -102,6 +106,8 @@ namespace DadsToolbox.BogieVisuals
         }
         void Update()
         {
+            // An interrupted render must not leak suppression into game/mod Update.
+            if(cameraScopes.Count>0) { EndCameraPresentation(); cameraScopes.Clear(); }
             // The game owns this registry and these events. Never re-search all
             // scene objects or all mapped hierarchies on a periodic timer.
             if(!WorldStreamingInit.IsLoaded)
@@ -278,19 +284,32 @@ namespace DadsToolbox.BogieVisuals
         }
         void BeforeCamera(Camera camera)
         {
-            if(!PresentationCamera(camera) || presentedFrame==Time.frameCount) return;
+            EndCameraPresentation();
+            if(cameraFrame!=Time.frameCount) { cameraScopes.Clear(); cameraFrame=Time.frameCount; }
             // Manual icon/texture cameras can render inside Update, before the
             // native constraint outputs are final. Use the actual player view.
-            if(camera!=PlayerManager.ActiveCamera && !camera.stereoEnabled) return;
+            bool present=PresentationCamera(camera) && (camera==PlayerManager.ActiveCamera || camera.stereoEnabled);
+            cameraScopes.Add(new CameraScope {camera=camera,present=present});
+            if(!present) return;
+            bool sample=presentedFrame!=Time.frameCount;
             presentedFrame=Time.frameCount; CheckOrigin();
+            BeginCameraPresentation(sample);
+        }
+        void BeginCameraPresentation(bool sample)
+        {
+            rendering=true;
             for(int i=active.Count-1;i>=0;i--)
             {
                 var live=active[i];
                 if(!live.car || !live.car.rb || !live.car.gameObject.activeInHierarchy) { Remove(live.car); continue; }
                 try
                 {
-                    foreach(var state in live.bindings) UpdateState(live,state);
-                    live.smoother.Present(Time.time,Time.timeScale==0 || live.car.rb.isKinematic);
+                    if(sample)
+                    {
+                        foreach(var state in live.bindings) UpdateState(live,state);
+                        live.smoother.Present(Time.time,Time.timeScale==0 || live.car.rb.isKinematic);
+                    }
+                    else live.smoother.BeginPresentation();
                     if(!live.loggedPresentation)
                     {
                         int visible=0;
@@ -313,6 +332,24 @@ namespace DadsToolbox.BogieVisuals
                     if(Logger!=null) Logger.Error("Restored native rendering; retry scheduled: "+exception.Message);
                 }
             }
+        }
+        void EndCameraPresentation()
+        {
+            if(!rendering) return;
+            foreach(var live in active) live.smoother.EndPresentation();
+            rendering=false;
+        }
+        void AfterCamera(Camera camera)
+        {
+            int index=cameraScopes.Count-1;
+            while(index>=0 && cameraScopes[index].camera!=camera) index--;
+            if(index<0) return;
+            EndCameraPresentation();
+            cameraScopes.RemoveRange(index,cameraScopes.Count-index);
+            // A nested icon/reflection camera uses native visuals; when it ends,
+            // resume the outer player's copies without resampling its pose.
+            if(cameraScopes.Count>0 && cameraScopes[cameraScopes.Count-1].present)
+                BeginCameraPresentation(false);
         }
     }
 }

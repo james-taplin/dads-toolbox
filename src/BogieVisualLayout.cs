@@ -40,6 +40,9 @@ namespace DadsToolbox.BogieVisuals
             rotation=constraint is AimConstraint || constraint is LookAtConstraint || constraint is RotationConstraint || constraint is ParentConstraint;
             return constraint.constraintActive && constraint.weight>0 && (position || rotation);
         }
+        static bool NativeCoupling(Component component)
+        { return component is Coupler || component is VisualCouplerInit || component is ChainCouplerInteraction ||
+            component is CouplingHoseRig || component is BufferControllerBase; }
         public static int Fingerprint(List<Component> components,VisualSmoother smoother)
         {
             unchecked
@@ -49,11 +52,18 @@ namespace DadsToolbox.BogieVisuals
                 {
                     if(!component) continue;
                     var constraint=component as IConstraint;
-                    if(component is Bogie || component is Renderer || component is MeshFilter || component is LODGroup ||
+                    if(component is Bogie || NativeCoupling(component) ||
+                        component is Renderer || component is MeshFilter || component is LODGroup ||
                         component is PositionSyncConsumer || constraint!=null)
                         hash=hash*31+component.GetInstanceID();
                     var consumer=component as PositionSyncConsumer;
                     if(consumer) { var provider=ProviderOf(consumer); hash=hash*31+(provider ? provider.GetInstanceID() : 0); }
+                    var coupling=component as VisualCouplerInit;
+                    if(coupling)
+                    {
+                        hash=hash*31+(coupling.chain ? coupling.chain.GetInstanceID() : 0);
+                        hash=hash*31+(coupling.hoses ? coupling.hoses.GetInstanceID() : 0);
+                    }
                     var renderer=component as Renderer;
                     if(renderer) hash=hash*31+((smoother==null || !smoother.Owns(renderer)) && renderer.forceRenderingOff ? 1 : 0);
                     if(constraint!=null)
@@ -94,6 +104,18 @@ namespace DadsToolbox.BogieVisuals
                 layout.watches.Add(new Watch {source=node,parent=node.parent,children=node.childCount,fingerprint=Fingerprint(components,null)});
                 foreach(var component in components)
                 {
+                    // Coupling visuals/interactions keep native ownership even when
+                    // parented to a bogie or constrained to follow one.
+                    if(NativeCoupling(component))
+                        layout.nativeOnly.Add(node);
+                    var coupling=component as VisualCouplerInit;
+                    if(coupling)
+                    {
+                        // Native chain/hoses may be reparented independently of
+                        // the logical coupler (as in S060 tender conversion).
+                        if(coupling.chain) layout.nativeOnly.Add(coupling.chain);
+                        if(coupling.hoses) layout.nativeOnly.Add(coupling.hoses);
+                    }
                     var bogie=component as Bogie;
                     if(bogie) layout.bindings.Add(new VisualBinding(node,node,false,bogie));
                     var consumer=component as PositionSyncConsumer;
