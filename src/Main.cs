@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityModManagerNet;
 using CCLSmokeFix;
@@ -17,6 +18,7 @@ namespace DadsToolbox
         public bool SmokeFix = true;
         public bool SkinDamageFix = true;
         public bool SkinRegistrationFix = true;
+        public bool PreventAutomaticPrimer = true;
         public bool DoubleTrackSignClearance = true;
         public bool BogieVisualSmoothing = true;
         public bool ChuffFix = true;
@@ -38,6 +40,7 @@ namespace DadsToolbox
         private static ToolboxSettings settings;
         private static SkinDamageFix skinDamage;
         private static SkinRegistrationFix skinRegistration;
+        private static AutomaticPrimerFix automaticPrimer;
         private static DoubleTrackSigns signs;
         private static HudGuardModule hud;
         private static SmokeFixModule smoke;
@@ -59,6 +62,7 @@ namespace DadsToolbox
             faults.Clear();
             skinDamage = new SkinDamageFix();
             skinRegistration = new SkinRegistrationFix();
+            automaticPrimer = new AutomaticPrimerFix();
             signs = new DoubleTrackSigns(settings.SignClearance, text => Log("DoubleTrack signs", text));
             hud = new HudGuardModule(text => Log("HUD Guard", text));
             smoke = new SmokeFixModule();
@@ -85,6 +89,7 @@ namespace DadsToolbox
             Run("CCL Smoke Fix", ApplySmokeSettings);
             Run("Skin damage", ApplySkinSettings);
             Run("Skin registration", ApplyRegistrationSettings);
+            Run("Prevent automatic primer", ApplyAutomaticPrimerSettings);
             Run("DoubleTrack signs", () => signs.Configure(settings.DoubleTrackSignClearance, enabled));
             Run("Bogie Visual Smoothing", () => bogies.Configure(settings.BogieVisualSmoothing, enabled));
             Run("Chuff Fix", () => chuffs.Configure(settings.ChuffFix, enabled));
@@ -153,6 +158,20 @@ namespace DadsToolbox
             if (registrationStatus != reason) { registrationStatus = reason; Log("Skin registration", reason); }
         }
 
+        private static void ApplyAutomaticPrimerSettings()
+        {
+            var skin = UnityModManager.FindMod("SkinManagerMod");
+            string reason = !enabled ? "Toolbox disabled" : !settings.PreventAutomaticPrimer ? "Off" : null;
+            if (reason == null && (skin == null || !skin.Loaded || !skin.Active || skin.Version != new Version(4, 4, 1)))
+                reason = "Inactive: requires active Skin Manager 4.4.1.";
+
+            var passenger = UnityModManager.FindMod("PassengerJobs");
+            var bridge = reason == null && passenger != null && passenger.Loaded && passenger.Active && passenger.Version == new Version(5, 3, 1)
+                ? AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == "PassengerJobs.Skins") : null;
+            automaticPrimer.Configure(reason == null ? skin.Assembly : null, bridge, reason,
+                text => Log("Prevent automatic primer", text));
+        }
+
         private static void OnDependencyToggle(UnityModManager.ModEntry mod, bool active)
         {
             if (!loaded || finalShutdownStarted || mod == null || mod.Info == null) return;
@@ -194,6 +213,7 @@ namespace DadsToolbox
             ok &= Cleanup("CCL Smoke Fix", () => smoke.Stop());
             ok &= Cleanup("Skin damage", () => { skinDamage.Uninstall(); SetStatus("Toolbox disabled"); return !skinDamage.Active; });
             ok &= Cleanup("Skin registration", () => { skinRegistration.Uninstall(); registrationStatus = "Toolbox disabled"; return !skinRegistration.Active; });
+            ok &= Cleanup("Prevent automatic primer", () => { automaticPrimer.Uninstall("Toolbox disabled"); return !automaticPrimer.Active; });
             ok &= Cleanup("DoubleTrack signs", () => {
                 if (final) signs.Unload(); else signs.Configure(settings.DoubleTrackSignClearance, false);
                 return !signs.Active;
@@ -227,7 +247,7 @@ namespace DadsToolbox
 
         private static void OnGUI(UnityModManager.ModEntry mod)
         {
-            GUILayout.Label("Dad's Toolbox — 1.0.0-rc.4");
+            GUILayout.Label("Dad's Toolbox — 1.0.0-rc.5");
             Option(ref settings.HudGuard, "HUD Guard", hud.Status);
             Option(ref settings.CclControlFix, "CCL Control Fix", controls.Status);
             GUILayout.Label("Existing control/prefab changes require restart for complete restoration.");
@@ -239,6 +259,7 @@ namespace DadsToolbox
             Option(ref settings.SkinDamageFix, "Skin Manager: preserve scorched appearance", status, "Skin damage");
             GUILayout.Label("Affects future skin applications. Native repair restores normal appearance.");
             Option(ref settings.SkinRegistrationFix, "Skin Manager: embedded CCL skin registration", registrationStatus, "Skin registration");
+            Option(ref settings.PreventAutomaticPrimer, "Prevent automatic primer", automaticPrimer.Status);
             Option(ref settings.DoubleTrackSignClearance, "DoubleTrack sign clearance", signs.Status, "DoubleTrack signs");
             GUILayout.Label("Minimum horizontal centreline clearance: " + settings.SignClearance.MinimumClearance.ToString("0.00") + " m");
             settings.SignClearance.MinimumClearance = GUILayout.HorizontalSlider(settings.SignClearance.MinimumClearance, 1f, 4f);
@@ -297,6 +318,7 @@ namespace DadsToolbox
                         case "CCL Smoke Fix": return smoke.Stop();
                         case "Skin damage": skinDamage.Uninstall(); return !skinDamage.Active;
                         case "Skin registration": skinRegistration.Uninstall(); return !skinRegistration.Active;
+                        case "Prevent automatic primer": automaticPrimer.Uninstall(); return !automaticPrimer.Active;
                         case "DoubleTrack signs": signs.Configure(settings.DoubleTrackSignClearance, false); return !signs.Active;
                         default: return true;
                     }

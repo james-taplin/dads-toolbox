@@ -2,6 +2,7 @@
 
 ## Unreleased — 1.0.0-rc.5
 
+- Prevent automatic primer by default. Invalid new paint choices fall back to compatible paint, with one shared choice for Passenger Jobs consists.
 - Bogie copies now respect other mods hiding or replacing native renderers, including Rearranged S060 tender gear.
 - Keep native coupling, buffer and hose hierarchies out of bogie smoothing. Restore visibility after each camera render.
 

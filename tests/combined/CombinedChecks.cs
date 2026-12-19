@@ -19,13 +19,13 @@ public static class CombinedChecks
     static int controlConfigureCalls;
     static void CountControlConfigure() { controlConfigureCalls++; }
     static readonly List<string> report = new List<string>();
-    static readonly string[] Flags = { "SkinDamageFix", "SkinRegistrationFix", "DoubleTrackSignClearance", "HudGuard", "CclControlFix", "LocoSoundPitch", "SmokeFix", "BogieVisualSmoothing", "ChuffFix" };
-    static readonly string[] ModuleFields = { "skinDamage", "skinRegistration", "signs", "hud", "controls", "sound", "smoke", "bogies", "chuffs" };
+    static readonly string[] Flags = { "SkinDamageFix", "SkinRegistrationFix", "DoubleTrackSignClearance", "HudGuard", "CclControlFix", "LocoSoundPitch", "SmokeFix", "BogieVisualSmoothing", "ChuffFix", "PreventAutomaticPrimer" };
+    static readonly string[] ModuleFields = { "skinDamage", "skinRegistration", "signs", "hud", "controls", "sound", "smoke", "bogies", "chuffs", "automaticPrimer" };
     static readonly string[] Owners = {
         "jimtaplin.derailvalley.toolbox.skindamage", "jimtaplin.derailvalley.toolbox.skinregistration",
         "jimtaplin.derailvalley.toolbox.hudguard",
         "jimtaplin.derailvalley.toolbox.cclcontrols", "jimtaplin.derailvalley.toolbox.locosoundpitch",
-        "jimtaplin.derailvalley.toolbox.smoke", "jimtaplin.derailvalley.toolbox.chufffix" };
+        "jimtaplin.derailvalley.toolbox.smoke", "jimtaplin.derailvalley.toolbox.chufffix", AutomaticPrimerFix.HarmonyId };
     static readonly Dictionary<string, int> CleanupCalls = new Dictionary<string, int>();
     const BindingFlags BF = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
     public static int Main(string[] args)
@@ -54,7 +54,7 @@ public static class CombinedChecks
         var parent = Entry("DadsToolbox", Path.Combine(output, "Mods", "DadsToolbox"));
         var asm = typeof(DadsToolbox.Main).Assembly;
         Check(asm.GetName().Name == "DadsToolbox", "one parent assembly identity");
-        string[] forbidden = { "SkinManagerMod", "CCL.Importer", "CCL.Types", "DoubleTrack", "HeadsUpDisplay", "SteamSizePitch", "DVCCLControlFix", "CCLSmokeFix", "HUDGuard", "H6FTrainsetFix", "DVLocoBogieVisuals", "MultiCylinderChuffFix" };
+        string[] forbidden = { "SkinManagerMod", "CCL.Importer", "CCL.Types", "DoubleTrack", "HeadsUpDisplay", "SteamSizePitch", "DVCCLControlFix", "CCLSmokeFix", "HUDGuard", "H6FTrainsetFix", "DVLocoBogieVisuals", "MultiCylinderChuffFix", "PassengerJobs", "PassengerJobs.Skins" };
         Check(!asm.GetReferencedAssemblies().Any(a => forbidden.Contains(a.Name)), "optional mod assemblies are not hard assembly references");
         Check(Owners.Distinct().Count() == Owners.Length, "all patching features reserve distinct owner IDs");
         Check(asm.GetType("DadsToolbox.H6F.H6FModule") == null, "retired H6F module is absent from shipped DLL");
@@ -236,7 +236,7 @@ public static class CombinedChecks
             fixture.Patch(typeof(DadsToolbox.Main).GetMethod("Cleanup", BF), prefix: new HarmonyMethod(typeof(CombinedChecks).GetMethod("ObserveCleanup", BF)));
             bool result = parent.OnToggle(parent, false);
             Check(!result, "parent propagates a failed first-module cleanup result");
-            var cleanupNames = new[] { "HUD Guard", "CCL Control Fix", "Loco Sound Pitch", "CCL Smoke Fix", "Skin damage", "Skin registration", "DoubleTrack signs", "Bogie Visual Smoothing", "Chuff Fix" };
+            var cleanupNames = new[] { "HUD Guard", "CCL Control Fix", "Loco Sound Pitch", "CCL Smoke Fix", "Skin damage", "Skin registration", "DoubleTrack signs", "Bogie Visual Smoothing", "Chuff Fix", "Prevent automatic primer" };
             Check(cleanupNames.All(f => CleanupCalls.ContainsKey(f) && CleanupCalls[f] == 1), "failed HUD cleanup still attempts every other module cleanup exactly once");
             Check(!(bool)ParentField("enabled") && ToolboxPatchCount() == 0, "failed disable remains internally suspended instead of silently resuming work");
             Check(Flags.All(f => !GetFlag(ParentField("settings"), f)), "cleanup failure preserves every saved preference");
