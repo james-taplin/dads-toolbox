@@ -33,3 +33,17 @@ if (-not (Test-Path -LiteralPath $fixtureCheckPath)) { throw "Unity did not prod
 $fixtureChecks = Get-Content -LiteralPath $fixtureCheckPath -Raw
 Write-Output $fixtureChecks
 if ($fixtureProcess.ExitCode -ne 0 -or $fixtureChecks -notmatch 'Checks: \d+; failures: 0') { throw 'Native primer fixture failed.' }
+if ($fixtureChecks -notmatch 'Checks: (\d+); failures: 0' -or [int]$Matches[1] -le 0) { throw 'Missing primer checks.' }
+$count = [int]$Matches[1]
+$inputs = @($PSCommandPath, (Join-Path $fixtureProjectPath 'Assets/Editor/NativePrimerChecks.cs'), $EditorPath)
+$inputs += @('DerailValley_Data/Managed/Assembly-CSharp.dll','DerailValley_Data/Managed/DV.ThingTypes.dll',
+    'DerailValley_Data/Managed/UnityModManager/0Harmony.dll','DerailValley_Data/Managed/UnityModManager/UnityModManager.dll',
+    'Mods/SkinManagerMod/SkinManagerMod.dll','Mods/SkinManagerMod/SkinManagerMod.CCL.dll',
+    'Mods/PassengerJobs/PassengerJobs.dll','Mods/PassengerJobs/PassengerJobs.Skins.dll') | ForEach-Object { Join-Path $GamePath $_ }
+[ordered]@{
+    exitCode = 0; passed = $count; failed = 0
+    toolbox = Get-FileHash -LiteralPath $ToolboxDll | Select-Object Path,Hash
+    inputs = @($inputs | ForEach-Object { Get-FileHash -LiteralPath $_ | Select-Object Path,Hash })
+    verdict = Get-FileHash -LiteralPath $fixtureCheckPath | Select-Object Path,Hash
+    scope = 'Installed Skin Manager and Passenger Jobs selection, cache and paint persistence on synthetic cars in Unity Editor. No gameplay.'
+} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $fixtureEvidencePath 'receipt.json') -Encoding utf8

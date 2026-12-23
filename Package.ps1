@@ -1,9 +1,9 @@
 param(
     [string]$GamePath = 'B:\SteamLibrary\steamapps\common\Derail Valley',
-    [ValidatePattern('^(dev|rc\.[1-9][0-9]*)?$')][string]$ReleaseSuffix = 'rc.4'
+    [ValidatePattern('^(dev|rc\.[1-9][0-9]*)?$')][string]$ReleaseSuffix = 'rc.5'
 )
 $ErrorActionPreference = 'Stop'
-& (Join-Path $PSScriptRoot 'Build.ps1') -GamePath $GamePath
+& (Join-Path $PSScriptRoot 'WriteValidation.ps1')
 $taskValidation = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'evidence\validation.json') | ConvertFrom-Json
 $taskBinaryHash = (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'build\DadsToolbox.dll')).Hash
 if ($taskValidation.binarySha256 -ne $taskBinaryHash -or $taskValidation.failed -ne 0) {
@@ -44,5 +44,5 @@ $taskReceipt = [ordered]@{
     installed = $false; gameLaunched = $false; publiclyUploaded = $false
 }
 $taskReceipt | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $taskReleaseRoot 'package-receipt.json') -Encoding utf8
-& (Join-Path $PSScriptRoot 'VerifyPackage.ps1') -Path $taskZip
+& (Join-Path $PSScriptRoot 'VerifyPackage.ps1') -Path $taskZip -ReleaseSuffix $ReleaseSuffix
 Write-Output "Packaged $taskZip"

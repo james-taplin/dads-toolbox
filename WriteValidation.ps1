@@ -34,7 +34,7 @@ foreach ($taskReceipt in @($taskNative,$taskSigns,$taskRegistration)) {
     if ((Get-FileHash -LiteralPath $taskReceipt.verdict).Hash -ne $taskReceipt.verdictSha256) { throw 'Native verdict changed after receipt.' }
 }
 $taskAdditional = @()
-foreach ($taskSuite in @('combined','hud','smoke','controls','sound','bogies','chuff')) {
+foreach ($taskSuite in @('combined','primer','hud','smoke','controls','sound','bogies','chuff')) {
     $taskReceiptPath = Join-Path $PSScriptRoot ('evidence\' + $taskSuite + '\receipt.json')
     $taskReceipt = Get-Content -Raw -LiteralPath $taskReceiptPath | ConvertFrom-Json
     if ($taskReceipt.toolbox.Hash -ne $taskHash -or $taskReceipt.exitCode -ne 0 -or
@@ -48,7 +48,11 @@ foreach ($taskSuite in @('combined','hud','smoke','controls','sound','bogies','c
         }
     }
     $taskText = Get-Content -Raw -LiteralPath $taskReceipt.verdict.Path
-    if ($taskSuite -eq 'sound') {
+    if ($taskSuite -eq 'primer') {
+        if ($taskText -notmatch 'Checks: (\d+); failures: 0' -or [int]$Matches[1] -ne $taskReceipt.passed) {
+            throw 'Primer verdict differs from its receipt.'
+        }
+    } elseif ($taskSuite -eq 'sound') {
         if ($taskText -notmatch 'Checks: (\d+); failures: 0') { throw 'Sound native verdict is not passing.' }
         $taskNativeSoundPassed = [int]$Matches[1]
         if ($taskText -notmatch ('Toolbox SHA256: ' + $taskHash)) { throw 'Sound native verdict does not identify current DLL.' }
@@ -109,15 +113,16 @@ foreach ($taskSuite in @('combined','hud','smoke','controls','sound','bogies','c
 $taskAdditionalPassed = 0
 foreach ($taskCheck in $taskAdditional) { $taskAdditionalPassed += [int]$taskCheck['passed'] }
 $taskValidation = [ordered]@{
-    date = '2026-10-29'; package = 'DadsToolbox'; version = $taskInfo.Version; status = 'release candidate; isolated integration verified; final live acceptance pending'
+    date = (Get-Date -Format yyyy-MM-dd); package = 'DadsToolbox'; version = $taskInfo.Version; status = 'release candidate; isolated integration verified; final live acceptance pending'
     binarySha256 = $taskHash; passed = $taskManagedPassed + $taskNativePassed + $taskSignsPassed + $taskRegistrationPassed + $taskAdditionalPassed; failed = 0
-    modules = @('SkinDamageFix','SkinRegistrationFix','DoubleTrackSigns','HudGuard','CclControlFix','LocoSoundPitch','SmokeFix','BogieVisualSmoothing','ChuffFix')
-    features = @('HUD Guard','CCL Control Fix','Loco Sound Pitch','Skin Manager Fix','CCL Smoke Fix','DoubleTrack sign clearance','Bogie Visual Smoothing','Chuff Fix')
+    modules = @('SkinDamageFix','SkinRegistrationFix','PreventAutomaticPrimer','DoubleTrackSigns','HudGuard','CclControlFix','LocoSoundPitch','SmokeFix','BogieVisualSmoothing','ChuffFix')
+    features = @('HUD Guard','CCL Control Fix','Loco Sound Pitch','Skin scorch protection','Embedded skin registration','Prevent automatic primer','CCL Smoke Fix','DoubleTrack sign clearance','Bogie Visual Smoothing','Chuff Fix')
     supportedOptionalDependencies = @([ordered]@{
         id = 'SkinManagerMod'; ummVersion = '4.4.1'; assemblyVersion = '4.2.0.0'
         sha256 = ($taskNative.inputs | Where-Object { $_.Path -like '*\SkinManagerMod\SkinManagerMod.dll' }).Hash
     }, [ordered]@{ id = 'DoubleTrack'; ummVersion = '2.1.1'; sha256 = ($taskSigns.inputs | Where-Object { $_.Path -like '*\DoubleTrack\DoubleTrack.dll' }).Hash },
     [ordered]@{ id = 'DVCustomCarLoader'; ummVersion = (Get-Content -LiteralPath ($taskRegistration.inputs | Where-Object { $_.Path -like '*\DVCustomCarLoader\Info.json' }).Path -Raw | ConvertFrom-Json).Version; minimumRegistrationVersion = '3.1.9'; registrationApiRequired = 'Exact static void SkinProvider.HandleModToggle(ModEntry,bool) and CarManager.HandleModToggled(ModEntry,bool)'; requiredFor = 'Embedded skin registration and CCL controls'; sha256 = ($taskRegistration.inputs | Where-Object { $_.Path -like '*\DVCustomCarLoader\CCL.Importer.dll' }).Hash },
+    [ordered]@{ id = 'PassengerJobs'; ummVersion = '5.3.1'; requiredFor = 'Shared passenger paint only' },
     [ordered]@{ id = 'HeadsUpDisplay_994'; ummVersion = '1.1.2'; requiredFor = 'HUD Guard' })
     checks = @(
         [ordered]@{ passed = $taskManagedPassed; failed = 0; scope = $taskManaged.scope; evidence = 'evidence/managed/results/checks.txt' },

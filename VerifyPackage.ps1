@@ -1,6 +1,6 @@
 param(
     [string]$Path,
-    [ValidatePattern('^(dev|rc\.[1-9][0-9]*)?$')][string]$ReleaseSuffix = 'rc.4'
+    [ValidatePattern('^(dev|rc\.[1-9][0-9]*)?$')][string]$ReleaseSuffix = 'rc.5'
 )
 $ErrorActionPreference = 'Stop'
 if (-not $Path) {
@@ -22,6 +22,13 @@ try {
         try { $taskHash = [BitConverter]::ToString($taskHasher.ComputeHash($taskInput)).Replace('-', '') }
         finally { $taskHasher.Dispose(); $taskInput.Dispose() }
         $taskStagedHash = (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot ('package\DadsToolbox\' + $taskName))).Hash
+        $source = switch ($taskName) {
+            'DadsToolbox.dll' { 'build/DadsToolbox.dll' }
+            'validation.json' { 'evidence/validation.json' }
+            'Info.json' { 'Info.json' }
+            default { "docs/$taskName" }
+        }
+        if ($taskHash -ne (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot $source)).Hash) { throw "Outdated package entry: $taskName" }
         if ($taskHash -ne $taskStagedHash) { throw "Archive content mismatch: $taskName" }
         $taskChecked += [pscustomobject]@{ entry = $taskMatching[0].FullName; bytes = $taskMatching[0].Length; sha256 = $taskHash }
     }
@@ -36,19 +43,21 @@ foreach ($taskCheck in $taskValidation.checks) {
     $taskSummedPassed += [int]$taskCheck.passed
     $taskSummedFailed += [int]$taskCheck.failed
 }
-if ($taskValidation.passed -ne $taskSummedPassed -or $taskValidation.failed -ne $taskSummedFailed -or $taskValidation.checks.Count -ne 11) {
-    throw 'Packaged validation must contain all eleven suites and correct aggregate totals.'
+if ($taskValidation.passed -ne $taskSummedPassed -or $taskValidation.failed -ne $taskSummedFailed -or $taskValidation.checks.Count -ne 12) {
+    throw 'Packaged validation must contain all twelve suites and correct aggregate totals.'
 }
 if (($taskChecked | Where-Object entry -CEQ 'DadsToolbox/DadsToolbox.dll').sha256 -ne $taskActualBinary) { throw 'Packaged DLL differs from build.' }
 $taskInfo = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'Info.json') | ConvertFrom-Json
+$expectedVersion = $taskInfo.Version + $(if ($ReleaseSuffix) { '-' + $ReleaseSuffix } else { '' })
+if ((Get-Item (Join-Path $PSScriptRoot 'build/DadsToolbox.dll')).VersionInfo.ProductVersion -cne $expectedVersion) { throw 'Release suffix differs from compiled version.' }
 if ($taskInfo.EntryMethod -ne 'DadsToolbox.Main.Load' -or $taskInfo.Id -ne 'DadsToolbox') { throw 'Unexpected UMM identity.' }
-foreach ($taskOptional in @('SkinManagerMod','DoubleTrack','DVCustomCarLoader','HeadsUpDisplay_994','ZSounds')) {
+foreach ($taskOptional in @('SkinManagerMod','DoubleTrack','DVCustomCarLoader','HeadsUpDisplay_994','ZSounds','PassengerJobs')) {
     if ($taskInfo.Requirements -contains $taskOptional) { throw "Optional dependency became a required dependency: $taskOptional" }
 }
-$taskModules = @('SkinDamageFix','SkinRegistrationFix','DoubleTrackSigns','HudGuard','CclControlFix','LocoSoundPitch','SmokeFix','BogieVisualSmoothing','ChuffFix')
+$taskModules = @('SkinDamageFix','SkinRegistrationFix','PreventAutomaticPrimer','DoubleTrackSigns','HudGuard','CclControlFix','LocoSoundPitch','SmokeFix','BogieVisualSmoothing','ChuffFix')
 if ($taskValidation.version -ne $taskInfo.Version -or $taskValidation.modules.Count -ne $taskModules.Count -or
-    @($taskModules | Where-Object { $_ -cnotin $taskValidation.modules }).Count -ne 0) { throw 'Validation does not describe all nine current internal modules.' }
-foreach ($taskSuite in @('combined','hud','smoke','controls','sound','bogies','chuff')) {
+    @($taskModules | Where-Object { $_ -cnotin $taskValidation.modules }).Count -ne 0) { throw 'Validation does not describe all ten current internal modules.' }
+foreach ($taskSuite in @('combined','primer','hud','smoke','controls','sound','bogies','chuff')) {
     $taskChecks = @($taskValidation.checks | Where-Object id -CEQ $taskSuite)
     $taskReceiptPath = Join-Path $PSScriptRoot ('evidence\' + $taskSuite + '\receipt.json')
     if ($taskChecks.Count -ne 1 -or $taskChecks[0].failed -ne 0 -or $taskChecks[0].passed -le 0 -or

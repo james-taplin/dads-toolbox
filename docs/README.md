@@ -1,6 +1,6 @@
 # Dad's Toolbox user guide
 
-Version 1.0.0-rc.4 is a release candidate for testing before the stable release.
+Version 1.0.0-rc.5 is a release candidate for testing before the stable release.
 
 Each fix has its own switch in Unity Mod Manager. Its status tells you whether it is active, waiting for a dependency or blocked by another mod. Your choices stay saved even when a dependency is missing.
 
@@ -10,6 +10,7 @@ Each fix has its own switch in Unity Mod Manager. Its status tells you whether i
 | --- | --- |
 | HUD Guard | HeadsUpDisplay 1.1.2 |
 | CCL Control Fix, Loco Sound Pitch, CCL Smoke Fix | Custom Car Loader |
+| Prevent automatic primer | Skin Manager 4.4.1. Passenger Jobs 5.3.1 is optional for shared consist paint. |
 | Skin scorch protection | Skin Manager 4.4.1 |
 | Embedded-skin registration | Skin Manager 4.4.1 and CCL 3.1.9 or newer |
 | Sign clearance | DoubleTrack 2.1.1 |
@@ -46,6 +47,7 @@ When updating Toolbox, keep its Settings.xml to preserve your preferences.
 | CCL Smoke Fix | Future corrections stop. Restart to restore smoke already changed. |
 | Sign clearance | Future moves stop. Restart to restore signs already moved. |
 | Embedded-skin registration | Future recovery stops. Skins already loaded remain available for the session. |
+| Prevent automatic primer | On by default. Changes future automatic choices only. Manual and saved paint stay as chosen. |
 | Skin scorch protection | Future skin reloads are unprotected. Enabling it cannot restore scorch already overwritten. |
 | Bogie Visual Smoothing | Stops sampling and camera callbacks, cancels mapping, removes visual copies and restores surviving native renderers. Re-enabling creates a fresh runtime. |
 | Chuff Fix | Restores its tracked banks, frequency bindings and running-loop changes through the native reader lifecycle. Re-enabling also handles loaded readers. If a reader cannot be restored safely, its status requests a restart. |

@@ -1,9 +1,10 @@
-param([string]$BaseZip, [string]$ReleaseSuffix = 'rc.4')
+param([string]$BaseZip, [string]$ReleaseSuffix = 'rc.5')
 $ErrorActionPreference = 'Stop'
 $taskVersion = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Info.json') -Raw | ConvertFrom-Json).Version + '-' + $ReleaseSuffix
 if (-not $BaseZip) { $BaseZip = Join-Path $PSScriptRoot ('releases\DadsToolbox-' + $taskVersion + '.zip') }
 $taskOutput = Join-Path $PSScriptRoot ('releases\DadsToolbox-' + $taskVersion + '-Nexus.zip')
 if ([IO.Path]::GetFullPath($BaseZip) -eq [IO.Path]::GetFullPath($taskOutput)) { throw 'Preserve the original validated archive.' }
+& (Join-Path $PSScriptRoot 'VerifyPackage.ps1') -Path $BaseZip -ReleaseSuffix $ReleaseSuffix
 Add-Type -AssemblyName System.IO.Compression
 $taskOriginal = @('Info.json','DadsToolbox.dll','README.md','ISSUE_AND_FIX.md','validation.json')
 $taskInstall = @('Info.json','DadsToolbox.dll','LICENSE.txt')

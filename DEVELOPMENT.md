@@ -15,4 +15,4 @@ The two suites cover the combined settings, module lifecycle and managed integra
 
 Keep local research, third-party sources and old workspaces under the ignored local directory. Build outputs and raw evidence stay local. Use the tracked src and tests directories for development.
 
-Before packaging another public candidate, update the rc.4 release scripts and validation aggregate for the tenth module and include the primer fixture verdict. Do not reuse the rc.4 validation for rc.5.
+Build first and run all twelve suites against the same DLL, including tests/Run-NativePrimerFixture.ps1. Package.ps1 validates their receipts before packaging rc.5. Package-Nexus.ps1 verifies that archive before creating the minimal install ZIP. Neither script publishes anything.
