@@ -3,8 +3,10 @@
 ## Unreleased — 1.0.0-rc.5
 
 - Prevent automatic primer by default. Invalid new paint choices fall back to compatible paint, with one shared choice for Passenger Jobs consists.
-- Bogie copies now respect other mods hiding or replacing native renderers, including Rearranged S060 tender gear.
-- Keep native coupling, buffer and hose hierarchies out of bogie smoothing. Restore visibility after each camera render.
+- Loaded doors, cabs and outside controls now change with the body when a CCL vehicle is repainted, including to and from Primer. Separate switch, on by default.
+- Rebuilt Bogie Visual Smoothing. It now smooths the stepped turning of the game's rail guide, and works at low speed as well as high.
+- Bogie smoothing no longer copies vehicle meshes, which was costing a large part of each frame in busy yards. Only moving vehicles within about 50 m are touched, and only while the player's view is drawn.
+- Bogie parts hidden or repainted by other mods, including Rearranged S060 tender gear, are drawn as those mods leave them. Couplers, buffers and hoses stay native.
 
 ## [1.0.0-rc.4](https://github.com/james-taplin/dads-toolbox/releases/tag/1.0.0-rc.4) — 3 November 2026
 

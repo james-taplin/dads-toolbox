@@ -1,51 +1,36 @@
-# Bogie visual smoothing integration checks
+# Bogie visual smoothing checks
 
-Run `Run.ps1 -ToolboxDll <final DLL> -StandaloneDll <retained 0.4.2 DLL>` in the
-private validation workspace. The runner creates its own Unity 2019.4 fixture
-project and never launches Derail Valley or installs files. It records exact DLL,
-source, native-reference and verdict hashes in `evidence/bogies/receipt.json`.
+Run `Run.ps1` after building. It uses its own Unity 2019.4 project, never starts
+Derail Valley or installs files, and records the DLL, source, reference and
+verdict hashes in `evidence/bogies/receipt.json`.
 
-Checks use the actual compiled parent/module and real Unity geometry, renderers,
-rigidbodies, native Bogie/TrainCar components, UMM entries/events and standalone
-filter code. Only synthetic game components' startup/destruction callbacks are
-suppressed, preventing them from booting game globals. Tests run in Editor Play
-Mode in an empty scene. A SessionState continuation survives the domain reload
-before loading native game assemblies. Actual enable/disable/destroy callbacks
-are exercised; world and iterator inputs are explicit. Real game scheduler,
-camera and constraint-solver ordering remain outside these checks.
+## What the feature does
 
-Coverage includes no-CCL activation, fresh and duplicate
-lifetimes, parent and feature switches, native owner discovery and ambiguous
-constraints, proxy takeover/restoration, local wheel/rod animation, final-pose
-sampling, displacement limits, cancellation during yielded source replacement,
-different retry deadlines, despawn/world cleanup, real callback unsubscription,
-and unchanged standalone filter constants/output.
+The game's rail guide has a point every half metre, but its direction comes from
+straight pieces about 2 m long. A bogie holds one heading along each piece, then
+turns within about half a metre. `BogieRailHeading` averages the guide over 2 m
+either side of the bogie. `VisualRuntime` turns the bogie's visible parts to that
+heading in `Camera.onPreCull` and puts them back in `Camera.onPostRender`.
 
-Three further controlled comparisons run the standalone and integrated visual
-cores on the same synthetic native scene: a single bogie, a separate constrained
-owner, and a long articulated layout with multiple owners. They compare proxy
-poses, local animation, build work units, displacement caps, source replacement
-classification and renderer restoration. Warmed presentation timings are recorded
-without a fragile pass/fail speed threshold. These are configuration patterns,
-not imported vanilla or CCL vehicle assets and not live gameplay benchmarks.
+## What is checked
 
-The older 33-check standalone harness extracted selected methods into stand-ins;
-it is retained separately and is not presented as native integration validation.
-Visual quality, real vehicle layouts, automatic constraint evaluation, rerailing,
-gameplay performance and GPU draws
-still require in-game acceptance. These checks do not certify universal coverage.
+The exact DLL runs in Play Mode with the real `Bogie`, `TrainCar`, `RailTrack`,
+`EquiPointSet` and `PointSetTraveller` types on generated rail:
 
-## Visibility and coupling regression
+- the smoothed heading removes at least 85% of the guide's stepped turning on an
+  80 m curve, without lag, across forward and reversed rail joints and at the end
+  of a line;
+- real camera renders draw the smoothed pose, then every transform is exactly
+  native again, including after a render that never finishes;
+- rigidbodies, colliders, wheel animation, couplers, chains and hoses are
+  untouched, and no mesh is copied or hidden;
+- stopped, derailed, kinematic or badly misaligned bogies are drawn native;
+- parts tied to a bogie by constraints follow it;
+- of 131 vehicles, only the nearby moving ones are mapped, one per frame;
+- module, parent, camera callback and cleanup lifetimes.
 
-The current checks also exercise external `forceRenderingOff`/`enabled` changes,
-removal and restoration, native coupling exclusions (including reparented chain
-and hose references), and real manual `Camera.Render` callbacks. Nested and
-repeated same-frame cameras must restore native visibility without adding pose
-samples. Interrupted presentation and module shutdown must remove both camera
-callbacks and restore only Toolbox's own temporary suppression.
+## What is not checked
 
-Pass `-S060Dll <RearrangedS060.dll>` to include its actual tender `Hide`/`Restore`
-and rear-gear watcher methods, including later-created hose renderers. This
-optional fixture input adds no S060 dependency to Toolbox. Geometry remains
-synthetic; these checks do not run an S060 conversion or validate physical
-coupling. The input DLL's hash is recorded and checked before/after execution.
+Game startup callbacks are suppressed. There is no game boot, moving physics,
+real vehicle pack or VR. How it looks and what it costs in the game still need
+to be checked there.

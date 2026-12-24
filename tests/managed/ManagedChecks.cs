@@ -298,7 +298,7 @@ public static class ManagedChecks
     // actual Unity audio APIs and must not run in a CLR-only fixture.
     private static void DisableNewModules(ToolboxSettings value)
     {
-        foreach (string name in new[] { "HudGuard", "CclControlFix", "LocoSoundPitch", "SmokeFix", "BogieVisualSmoothing", "ChuffFix" })
+        foreach (string name in new[] { "HudGuard", "CclControlFix", "LocoSoundPitch", "SmokeFix", "BogieVisualSmoothing", "ChuffFix", "LoadedPartRepaintFix" })
         {
             var field = typeof(ToolboxSettings).GetField(name);
             if (field != null) field.SetValue(value, false);

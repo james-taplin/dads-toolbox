@@ -20,12 +20,12 @@ Dad's Toolbox brings together fixes and optional tweaks for Derail Valley. Each 
 
 [list]
 [*][b]Chuff Fix[/b] — Matches steam audio to each engine's native exhaust timing, including multi-cylinder and articulated locomotives. Reuses existing recordings and adapts recognised running loops. Works with vanilla and CCL steam locomotives.
-[*][b]Bogie Visual Smoothing[/b] — Smooths visual copies of bogies while keeping native steering, physics and wheel/rod animation. Works with vanilla and CCL stock.
+[*][b]Bogie Visual Smoothing[/b] — Smooths how nearby moving bogies turn along the rail while keeping native steering, physics and wheel/rod animation. Works with vanilla and CCL stock.
 [*][b]CCL Smoke Fix[/b] — Corrects affected stack-smoke colour and opacity settings, including overly opaque thick smoke at low exhaust flow.
 [*][b]CCL Control Fix[/b] — Repairs missing control connections on supported CCL locomotives, including keyboard inputs and some rear-cab and HUD connections. It cannot repair every incorrectly authored control.
 [*][b]Loco Sound Pitch[/b] — Adjusts eligible native exterior sounds to suit CCL locomotive size: smaller boilers or lighter diesels pitch up; larger boilers or heavier diesels pitch down. Separate steam and diesel strength settings and upper/lower caps are included. Chuff Fix keeps the rhythmic loops it controls at native exhaust cadence.
 [*][b]HUD Guard[/b] — Guards against certain invalid force, power and wheel-slip readings in the supported HeadsUpDisplay mod.
-[*][b]Skin Manager fixes[/b] — Preserves scorch during skin reloads and helps skins bundled with CCL vehicles register correctly. These are two separate switches.
+[*][b]Skin Manager fixes[/b] — Preserves scorch during skin reloads and helps skins bundled with CCL vehicles register correctly, repaints loaded doors and controls with the body, and prevents automatic primer. These are four separate switches.
 [*][b]DoubleTrack sign clearance[/b] — Moves generated signs away from nearby tracks, with adjustable clearance and movement limits.
 [/list]
 

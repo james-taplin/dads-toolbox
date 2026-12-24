@@ -1,286 +1,310 @@
-{
-  "date": "2026-10-29",
-  "package": "DadsToolbox",
-  "version": "1.0.0",
-  "status": "release candidate; isolated integration verified; final live acceptance pending",
-  "binarySha256": "0DCF2A1BB5E951B864AADA6C13C2CA784B3EB7C897906622E35C689EA48CB565",
-  "passed": 17596,
-  "failed": 0,
-  "modules": [
-    "SkinDamageFix",
-    "SkinRegistrationFix",
-    "DoubleTrackSigns",
-    "HudGuard",
-    "CclControlFix",
-    "LocoSoundPitch",
-    "SmokeFix",
-    "BogieVisualSmoothing",
-    "ChuffFix"
-  ],
-  "features": [
-    "HUD Guard",
-    "CCL Control Fix",
-    "Loco Sound Pitch",
-    "Skin Manager Fix",
-    "CCL Smoke Fix",
-    "DoubleTrack sign clearance",
-    "Bogie Visual Smoothing",
-    "Chuff Fix"
-  ],
-  "supportedOptionalDependencies": [
-    {
-      "id": "SkinManagerMod",
-      "ummVersion": "4.4.1",
-      "assemblyVersion": "4.2.0.0",
-      "sha256": "9B98DC0364AB1CD85D1AA3844B9EDAE03C8E95145440C4C2E41CA73858D87620"
-    },
-    {
-      "id": "DoubleTrack",
-      "ummVersion": "2.1.1",
-      "sha256": "B3B7771C8A9D06E1AED79E5BFE172E19A1F87F9D38A7C27048FAD6FB5558D9E4"
-    },
-    {
-      "id": "DVCustomCarLoader",
-      "ummVersion": "3.1.11",
-      "minimumRegistrationVersion": "3.1.9",
-      "registrationApiRequired": "Exact static void SkinProvider.HandleModToggle(ModEntry,bool) and CarManager.HandleModToggled(ModEntry,bool)",
-      "requiredFor": "Embedded skin registration and CCL controls",
-      "sha256": "93C860871869DF943A407BD8435FF05BF5C5086949E5B110BD4E3BCF3CD92D65"
-    },
-    {
-      "id": "HeadsUpDisplay_994",
-      "ummVersion": "1.1.2",
-      "requiredFor": "HUD Guard"
-    }
-  ],
-  "checks": [
-    {
-      "passed": 63,
-      "failed": 0,
-      "scope": "Installed UMM/Harmony/DoubleTrack and compiled Toolbox parent lifecycle, shared settings and dependency changes. Synthetic Skin Manager patch target. No native scene or game process.",
-      "evidence": "evidence/managed/results/checks.txt"
-    },
-    {
-      "passed": 37,
-      "failed": 0,
-      "unityVersion": "2019.4.40f1",
-      "scope": "Installed native material handler and Skin Manager callback with the compiled Toolbox Harmony prefix in isolated Unity objects. Manually constructed explosion flag/callback transitions; no physical explosion, streaming or SaveManager.",
-      "evidence": "evidence/skin-damage/native-fixture-checks.txt"
-    },
-    {
-      "passed": 854,
-      "failed": 0,
-      "unityVersion": "2019.4.40f1",
-      "scope": "Actual Toolbox parent, installed UMM/DoubleTrack sign list, native registry/RailTrack point sets and Unity Transforms in isolated Unity Editor. Generated rail/list contents and controlled callback dispatch; no full game boot, generation coroutine, real map traversal, saves or GUI.",
-      "evidence": "evidence/sign-clearance/native-fixture-checks.txt"
-    },
-    {
-      "passed": 96,
-      "failed": 0,
-      "unityVersion": "2019.4.40f1",
-      "scope": "Actual installed UMM activation dispatch, Skin Manager callback/config discovery and PNG loading. Actual CCL callback target with fixture prefix replacing its bundle-import body by controlled livery registration. No injected skins or companion mod; full clean game/CCL boot, real pack import, streaming and save/reload remain untested.",
-      "evidence": "evidence/skin-startup/native-fixture-checks.txt"
-    },
-    {
-      "id": "combined",
-      "passed": 608,
-      "failed": 0,
-      "scope": "Exact combined DLL parent, nine independent preferences/all 512 native UMM XML combinations, older Toolbox settings and nested sound values, sole callback/event ownership, off/disabled and optional dependency-waiting lifecycles, recreation, all nine cleanup attempts and foreign-owner preservation. Active vanilla-capable bogie and Chuff runtimes are validated separately in Unity; no native Unity/game/audio execution in this suite.",
-      "evidence": "evidence/combined/checks.txt",
-      "receiptSha256": "84F25A1C2303000475C8C563AAD4D722D85D51C0FB6129A25225F3436826D41A"
-    },
-    {
-      "id": "hud",
-      "passed": 111,
-      "failed": 0,
-      "scope": "hud canonical regression fixture adapted to reference exact combined DLL. Actual installed managed targets/UMM/Harmony; controlled native-body/speed boundaries; no game process or installation.",
-      "evidence": "evidence/hud/checks.txt",
-      "receiptSha256": "75E8C841066E9A12037315595F0FA8231D75DFF0E34204D0FD9B91138CF6A62A"
-    },
-    {
-      "id": "smoke",
-      "passed": 21,
-      "failed": 0,
-      "scope": "smoke canonical regression fixture adapted to reference exact combined DLL. Actual installed managed targets/UMM/Harmony; controlled native-body/speed boundaries; no game process or installation.",
-      "evidence": "evidence/smoke/checks.txt",
-      "receiptSha256": "A6A692B221892A1D35E490AA369B8DFACB630F756B941B8BE74B3A17D3139072"
-    },
-    {
-      "id": "controls",
-      "passed": 133,
-      "failed": 0,
-      "scope": "Actual adapted source regressions using explicit managed Unity/control/input stand-ins and audited native input method excerpts; original23 pure math/key-plan checks; exact DLL lifecycle with actual installed UMM/Harmony/native method targets and inactive synthetic Unity component/shared-port/authored-input/scheduler reference remapping. ActionReference fields are omitted identically by native authored input, original standalone candidate and merged component in this fixture, so their cloning remains unavailable/unverified. Live native controls, Rewired focus, physics, real reach, real locomotive prefabs, save/load and gameplay not executed.",
-      "evidence": "evidence/controls/result.json",
-      "receiptSha256": "716282C994D3BC06F304BE322DC3763B67E9F2AF16B3D439119F9312529A7CF9"
-    },
-    {
-      "id": "sound",
-      "passed": 15404,
-      "failed": 0,
-      "scope": "Source-linked bidirectional steam boiler-area/non-steam mass rules plus exact-DLL native AudioSource/one-shot/Doppler desired-and-applied pitch writes, curve/caps/strength/restoration, ownership and lifecycle fixtures. Seeded catalogue and inactive car; isolated active audio-only node verifies many-layer discovery, metadata refresh, shared hierarchy inventory and diagnostic cleanup. No game boot, real pack discovery, audible playback or live performance acceptance.",
-      "evidence": "evidence/sound/native-fixture-checks.txt",
-      "receiptSha256": "4DAB46A6CDAADA56247209D16D2A77957FB7B8AFCA1C50EB4DBA48F1B60542D5"
-    },
-    {
-      "id": "bogies",
-      "passed": 66,
-      "failed": 0,
-      "scope": "Exact combined DLL in isolated Unity Play Mode with real meshes, Renderers, rigidbodies, game Bogie/TrainCar and UMM. Standalone comparison covers filter constants/output and three controlled single/constrained/long-articulated visual patterns, warmed Present timings, proxy work units, source replacement and restoration. Actual enable/disable/destroy callbacks, synthetic layouts and explicit world/iterator inputs; only fixture-owned game startup callbacks suppressed. No live game/world packs, real player camera scheduling, native constraint solver scheduling, GPU draw, track physics, gameplay smoothing or performance acceptance.",
-      "evidence": "evidence/bogies/native-fixture-checks.txt",
-      "receiptSha256": "D539145813048B6EAD9CCDA4B786296181A7DFF2F85333CCC4D4CDF3698418A7"
-    },
-    {
-      "id": "chuff",
-      "passed": 203,
-      "failed": 0,
-      "scope": "112 current source-linked Reader/Loop adapter cases with real installed Harmony and verbatim native reader methods, plus exact combined DLL in isolated Unity Play Mode with real reader Init/Deinit/UpdateLoops, seeded native engine/flow/Port identities, muted AudioSource and real AudioClip PCM APIs. Both routing/activation orders, ownership, effective-frequency restoration and lifecycle. The preserved0.2.0 negative control must fail3routing cases and is excluded from candidate failure count. Stub/native boundaries explicit in subverdicts; no game packs, engine physics, native one-shot pool, audible listening or live performance acceptance.",
-      "evidence": "evidence/chuff/native-fixture-checks.txt",
-      "receiptSha256": "664219FF0ED59598396C5EF16E56A5C69E0EF0822FCC3CEA485C637D57FF142F"
-    }
-  ],
-  "sourceHashes": [
-    {
-      "path": "src/AssemblyInfo.cs",
-      "sha256": "D1DBF20630F4D154F55E996A23BE725FBA8578333F03EF0B9832BC653346CCA0"
-    },
-    {
-      "path": "src/BogieVisualLayout.cs",
-      "sha256": "B2E63C6CCF3E085D97895E656D48B3697B2DFC45685FBB549173F337D022984F"
-    },
-    {
-      "path": "src/BogieVisualModule.cs",
-      "sha256": "9941E39E1EDDF7A8B393FF7CFFE6E9824089817FCC3E3EBBFF21EFF4F933F5F3"
-    },
-    {
-      "path": "src/BogieVisualRuntime.cs",
-      "sha256": "C458985FFAEC989A32E1FDBD98313E5384AAA72A935B42CFF1188E42C86DE4F5"
-    },
-    {
-      "path": "src/BogieVisualSmoother.cs",
-      "sha256": "AC61A5EB89D458D93091FAE5929922172CD2215F7A88B439A96E2BBAD735C931"
-    },
-    {
-      "path": "src/ChuffFixModule.cs",
-      "sha256": "460A86115FBABB6BD7C476089905F259F01D72A36266E5DB6EFD34638D0E54F7"
-    },
-    {
-      "path": "src/ChuffLoopAdaptation.cs",
-      "sha256": "6712C46A01D531A4D859B79380C97A23271A041E22B7204E8B4742D4F710D7BA"
-    },
-    {
-      "path": "src/ChuffReaderAdaptation.cs",
-      "sha256": "5DEBA79ABCDFFE6E488912A3CF104E09A684AE888A6062E716781BCAF01471DF"
-    },
-    {
-      "path": "src/ControlsBridge.cs",
-      "sha256": "26710DE6F5EC64E4525B889C695F14DE8C532890E821507B724EA8D57F9AE693"
-    },
-    {
-      "path": "src/ControlsConnections.cs",
-      "sha256": "CC9757A990FD62FCC212102113BD724E97FB5D7E550E1FEF0B064DA7ED448921"
-    },
-    {
-      "path": "src/ControlsMath.cs",
-      "sha256": "F4627E25294282882B93437A53F17F3995DE87245736892E78A337CD43AA2CFE"
-    },
-    {
-      "path": "src/ControlsModule.cs",
-      "sha256": "61C231F82223D7E642E5FA76F54821580C478E0B1A56383F21C48C0E5FF405BD"
-    },
-    {
-      "path": "src/ControlsRuntime.cs",
-      "sha256": "2376CE10100E79775746279F8573BA1918709FBC311BCD8E92CFC40DB5F1A0D4"
-    },
-    {
-      "path": "src/DoubleTrackSigns.cs",
-      "sha256": "4C28E16EC2FCE701BF32D68284F614D7C8AF17EE9230B71B865AE924E7049527"
-    },
-    {
-      "path": "src/HudGuardModule.cs",
-      "sha256": "E2FBB7929FD3AD5ADBACC2974C3783C0AB937A5B61AE5578372E5DC84A64171B"
-    },
-    {
-      "path": "src/Main.cs",
-      "sha256": "D4E2CF89D4937ECE9DAB274B69CA1E2488609AC6FE7F52BCE38D914DAFF81F2C"
-    },
-    {
-      "path": "src/SkinDamageFix.cs",
-      "sha256": "EC9A96AEDB9E4F52EAAADC24E0636E8BCDE0E0A25D186B1087FAC285C022D38B"
-    },
-    {
-      "path": "src/SkinRegistrationFix.cs",
-      "sha256": "9DD83E78C8557D83A6C4D6AAF9D80A21F5170C4F17E90E645E792FE2D6BDB9DA"
-    },
-    {
-      "path": "src/SmokeColorFix.cs",
-      "sha256": "D7D422A661F20EC7F68CEE81B0953F848E3DD08B886C79FF99EE6E62FF436BEA"
-    },
-    {
-      "path": "src/SmokeFixModule.cs",
-      "sha256": "8F256FE6EC1F453E9278E5EA010692F0D5B0759942BCE137E4D3ECFD5C90917C"
-    },
-    {
-      "path": "src/SoundDirectAudio.cs",
-      "sha256": "3A156193067DC6E99C26F776209F78B5963F3D805B884EC8FDEA3BB20B9AFCE1"
-    },
-    {
-      "path": "src/SoundEngine.cs",
-      "sha256": "E4DDB1029AC85D5286C949941D2EB7E1B9CE5BBC2C476D53E29E7C8D79B2B2E9"
-    },
-    {
-      "path": "src/SoundPitchModule.cs",
-      "sha256": "3790D3BDF8808BB008855910B191BD6C8F79DE4666A27DDBCB4D2775A1A4E072"
-    },
-    {
-      "path": "src/SoundPitchRules.cs",
-      "sha256": "48C55595C2185825305AFBD1B537620881CEB9312A6DD0AFBAB586BA65E28451"
-    },
-    {
-      "path": "src/SoundStockAudio.cs",
-      "sha256": "A90012E5110E88D861B97A5F6A60CA62C31B73869745BBEB9C406A7D21FD6D1A"
-    }
-  ],
-  "reproduced": "Skin Manager scorch overwrite; six embedded skin configs rejected before controlled CCL registration and automatically discovered after it with the fix; native DoubleTrack sign transform corrections.",
-  "preserved": [
-    "Native exploded flag and thresholds",
-    "Normal healthy paint application",
-    "Changed-while-disabled theme selection",
-    "Independent vehicle damage flags",
-    "Other Harmony patch owners",
-    "Sign height and facing",
-    "Unlisted objects",
-    "Desired options across dependencies/conflicts",
-    "Independent module lifecycle",
-    "Native per-engine chuff timing and saved Sound group preferences"
-  ],
-  "remaining": [
-    "Full clean UMM/game boot with real embedded CCL pack and no companion",
-    "Actual CCL bundle import/full-game registration and startup acceptance",
-    "Real HUD force/power/slip and Unity speed acquisition",
-    "Rendered native smoke appearance",
-    "Live CCL controls including both Leader cabs/Rewired/focus/physics and releases",
-    "Listening acceptance of steam/non-steam sound, pooling, custom audio/cab exclusions and performance",
-    "External 4K skin transition and SM-disabled gameplay",
-    "DoubleTrack world-generation coroutine and real map traversal",
-    "Physical explosion and complete TrainCarExplosion orchestration",
-    "Real vehicle interior/exterior streaming",
-    "SaveManager save/reload",
-    "5AT-specific actual appearance",
-    "Live repair UI and GUI",
-    "Chuff listening/real-pack acceptance including stock, compound, articulated and geared steam locomotives; crawl/loops/high speed/stop/reverse/slip/reload"
-  ],
-  "bogieReference": {
-    "version": "0.4.2",
-    "sha256": "282F452670B3AFA2E238C08ED0E5B220CD2B7457280E2D2E876CD20A5DFED86B",
-    "coverage": "Controlled native Play Mode component comparison; real vehicle packs and live performance acceptance remain separate."
-  },
-  "chuffReference": {
-    "version": "0.2.1",
-    "sha256": "6F9E29BA4FF3427B6E2B334FE6C97942E6382C63EA7D0DE30C8F9B8A2C63582A",
-    "negativeControl": "0.2.0 reproduces 109 passes / 3 expected routing failures, excluded from candidate totals",
-    "coverage": "Source-linked adapter plus exact-DLL native Play Mode/PCM; no audible or real-pack acceptance."
-  },
-  "installed": false,
-  "gameLaunched": false,
-  "publiclyUploaded": false
+﻿{
+    "date":  "2026-12-24",
+    "package":  "DadsToolbox",
+    "version":  "1.0.0",
+    "status":  "release candidate; isolated integration verified; final live acceptance pending",
+    "binarySha256":  "0D4AA33AC49413DC47B899BC36B9AAD257C7A2436DA30967BC0C2FB2B197216E",
+    "passed":  19291,
+    "failed":  0,
+    "modules":  [
+                    "SkinDamageFix",
+                    "SkinRegistrationFix",
+                    "LoadedPartRepaintFix",
+                    "PreventAutomaticPrimer",
+                    "DoubleTrackSigns",
+                    "HudGuard",
+                    "CclControlFix",
+                    "LocoSoundPitch",
+                    "SmokeFix",
+                    "BogieVisualSmoothing",
+                    "ChuffFix"
+                ],
+    "features":  [
+                     "HUD Guard",
+                     "CCL Control Fix",
+                     "Loco Sound Pitch",
+                     "Skin scorch protection",
+                     "Embedded skin registration",
+                     "Loaded door and control repaint",
+                     "Prevent automatic primer",
+                     "CCL Smoke Fix",
+                     "DoubleTrack sign clearance",
+                     "Bogie Visual Smoothing",
+                     "Chuff Fix"
+                 ],
+    "supportedOptionalDependencies":  [
+                                          {
+                                              "id":  "SkinManagerMod",
+                                              "ummVersion":  "4.4.1",
+                                              "assemblyVersion":  "4.2.0.0",
+                                              "sha256":  "9B98DC0364AB1CD85D1AA3844B9EDAE03C8E95145440C4C2E41CA73858D87620"
+                                          },
+                                          {
+                                              "id":  "DoubleTrack",
+                                              "ummVersion":  "2.1.1",
+                                              "sha256":  "B3B7771C8A9D06E1AED79E5BFE172E19A1F87F9D38A7C27048FAD6FB5558D9E4"
+                                          },
+                                          {
+                                              "id":  "DVCustomCarLoader",
+                                              "ummVersion":  "3.1.12",
+                                              "minimumRegistrationVersion":  "3.1.9",
+                                              "registrationApiRequired":  "Exact static void SkinProvider.HandleModToggle(ModEntry,bool) and CarManager.HandleModToggled(ModEntry,bool)",
+                                              "requiredFor":  "Embedded skin registration and CCL controls",
+                                              "sha256":  "81C401C02C056AEE5EA3CFFAE487AAB8F86751BA157F28523CE228E4E8FCC6E2"
+                                          },
+                                          {
+                                              "id":  "PassengerJobs",
+                                              "ummVersion":  "5.3.1",
+                                              "requiredFor":  "Shared passenger paint only"
+                                          },
+                                          {
+                                              "id":  "HeadsUpDisplay_994",
+                                              "ummVersion":  "1.1.2",
+                                              "requiredFor":  "HUD Guard"
+                                          }
+                                      ],
+    "checks":  [
+                   {
+                       "passed":  63,
+                       "failed":  0,
+                       "scope":  "Installed UMM/Harmony/DoubleTrack and compiled Toolbox parent lifecycle, shared settings and dependency changes. Synthetic Skin Manager patch target. No native scene or game process.",
+                       "evidence":  "evidence/managed/results/checks.txt"
+                   },
+                   {
+                       "passed":  133,
+                       "failed":  0,
+                       "unityVersion":  "2019.4.40f1",
+                       "scope":  "Installed native material handler and Skin Manager callback with the compiled Toolbox Harmony prefix in isolated Unity objects. Includes repaints of loaded cab, door and control parts after their painters are gone. Manually constructed explosion flag/callback transitions; no physical explosion, streaming or SaveManager.",
+                       "evidence":  "evidence/skin-damage/native-fixture-checks.txt"
+                   },
+                   {
+                       "passed":  854,
+                       "failed":  0,
+                       "unityVersion":  "2019.4.40f1",
+                       "scope":  "Actual Toolbox parent, installed UMM/DoubleTrack sign list, native registry/RailTrack point sets and Unity Transforms in isolated Unity Editor. Generated rail/list contents and controlled callback dispatch; no full game boot, generation coroutine, real map traversal, saves or GUI.",
+                       "evidence":  "evidence/sign-clearance/native-fixture-checks.txt"
+                   },
+                   {
+                       "passed":  96,
+                       "failed":  0,
+                       "unityVersion":  "2019.4.40f1",
+                       "scope":  "Actual installed UMM activation dispatch, Skin Manager callback/config discovery and PNG loading. Actual CCL callback target with fixture prefix replacing its bundle-import body by controlled livery registration. No injected skins or companion mod; full clean game/CCL boot, real pack import, streaming and save/reload remain untested.",
+                       "evidence":  "evidence/skin-startup/native-fixture-checks.txt"
+                   },
+                   {
+                       "id":  "combined",
+                       "passed":  2152,
+                       "failed":  0,
+                       "scope":  "Exact combined DLL parent, eleven independent preferences/all 2048 native UMM XML combinations, older Toolbox settings and nested sound values, sole callback/event ownership, off/disabled and optional dependency-waiting lifecycles, recreation, all eleven cleanup attempts and foreign-owner preservation. Active vanilla-capable bogie and Chuff runtimes are validated separately in Unity; no native Unity/game/audio execution in this suite.",
+                       "evidence":  "evidence/combined/checks.txt",
+                       "receiptSha256":  "5827D5CA58B2B99E349FF7603FBDD281AC616F6C3FDECD98B2729F85CB759765"
+                   },
+                   {
+                       "id":  "primer",
+                       "passed":  43,
+                       "failed":  0,
+                       "scope":  "Installed Skin Manager and Passenger Jobs selection, cache and paint persistence on synthetic cars in Unity Editor. No gameplay.",
+                       "evidence":  "evidence/primer/native-fixture-checks.txt",
+                       "receiptSha256":  "55907CB8BFF06A3D61836072F151086A20D3D2D22111F721EABDC5362F5A6D53"
+                   },
+                   {
+                       "id":  "hud",
+                       "passed":  111,
+                       "failed":  0,
+                       "scope":  "hud canonical regression fixture adapted to reference exact combined DLL. Actual installed managed targets/UMM/Harmony; controlled native-body/speed boundaries; no game process or installation.",
+                       "evidence":  "evidence/hud/checks.txt",
+                       "receiptSha256":  "999FE2FDBF165A63160D9142551E271527946F3E544940786D130BC92FFC9A40"
+                   },
+                   {
+                       "id":  "smoke",
+                       "passed":  21,
+                       "failed":  0,
+                       "scope":  "smoke canonical regression fixture adapted to reference exact combined DLL. Actual installed managed targets/UMM/Harmony; controlled native-body/speed boundaries; no game process or installation.",
+                       "evidence":  "evidence/smoke/checks.txt",
+                       "receiptSha256":  "01ACAD7D0121B3361FD120B5B9631C42982D55B64D5812EA63733C059F8C40EE"
+                   },
+                   {
+                       "id":  "controls",
+                       "passed":  133,
+                       "failed":  0,
+                       "scope":  "Actual adapted source regressions using explicit managed Unity/control/input stand-ins and audited native input method excerpts; original23 pure math/key-plan checks; exact DLL lifecycle with actual installed UMM/Harmony/native method targets and inactive synthetic Unity component/shared-port/authored-input/scheduler reference remapping. ActionReference fields are omitted identically by native authored input, original standalone candidate and merged component in this fixture, so their cloning remains unavailable/unverified. Live native controls, Rewired focus, physics, real reach, real locomotive prefabs, save/load and gameplay not executed.",
+                       "evidence":  "evidence/controls/result.json",
+                       "receiptSha256":  "E64908DEABB2711D36004287E3DED638F440A9223306EB24E1E84C6AE2AEB868"
+                   },
+                   {
+                       "id":  "sound",
+                       "passed":  15404,
+                       "failed":  0,
+                       "scope":  "Source-linked bidirectional steam boiler-area/non-steam mass rules plus exact-DLL native AudioSource/one-shot/Doppler desired-and-applied pitch writes, curve/caps/strength/restoration, ownership and lifecycle fixtures. Seeded catalogue and inactive car; isolated active audio-only node verifies many-layer discovery, metadata refresh, shared hierarchy inventory and diagnostic cleanup. No game boot, real pack discovery, audible playback or live performance acceptance.",
+                       "evidence":  "evidence/sound/native-fixture-checks.txt",
+                       "receiptSha256":  "084640E09481D911369BA9EC72FB5F53A21B1828355DCDA55968E10F27B1A859"
+                   },
+                   {
+                       "id":  "bogies",
+                       "passed":  78,
+                       "failed":  0,
+                       "scope":  "Exact DLL with real camera renders and real Bogie, TrainCar, RailTrack and rail guide types in isolated Unity Play Mode. Generated rail and vehicles; game startup callbacks suppressed. Covers smoothed heading, exact restoration, untouched physics, native fallbacks, constrained visuals and vehicle selection. No game boot, vehicle packs, moving physics, VR or in-game appearance or performance acceptance.",
+                       "evidence":  "evidence/bogies/native-fixture-checks.txt",
+                       "receiptSha256":  "D822C70EBF35CA96524991EFC9F7FAA4FD002999BD6B79BF6AAD511BCD24A51F"
+                   },
+                   {
+                       "id":  "chuff",
+                       "passed":  203,
+                       "failed":  0,
+                       "scope":  "112 current source-linked Reader/Loop adapter cases with real installed Harmony and verbatim native reader methods, plus exact combined DLL in isolated Unity Play Mode with real reader Init/Deinit/UpdateLoops, seeded native engine/flow/Port identities, muted AudioSource and real AudioClip PCM APIs. Both routing/activation orders, ownership, effective-frequency restoration and lifecycle. The preserved0.2.0 negative control must fail3routing cases and is excluded from candidate failure count. Stub/native boundaries explicit in subverdicts; no game packs, engine physics, native one-shot pool, audible listening or live performance acceptance.",
+                       "evidence":  "evidence/chuff/native-fixture-checks.txt",
+                       "receiptSha256":  "41E54CE68418B7FF31B2AEE547829A5593583DE22FBDAEC1448C2A9F4641E5DC"
+                   }
+               ],
+    "sourceHashes":  [
+                         {
+                             "path":  "src/AssemblyInfo.cs",
+                             "sha256":  "BD52F5588B24D073390E5CBF226D8A008BBE38E314A912037F8894FEDCC386B4"
+                         },
+                         {
+                             "path":  "src/AutomaticPrimerFix.cs",
+                             "sha256":  "C9DB7BD73F9F3043DC943E5F21EB06D7395F2C54567967FBD220DD7098E5083B"
+                         },
+                         {
+                             "path":  "src/BogieRailHeading.cs",
+                             "sha256":  "4768FCC259974269752BA5D24BBB1D7E7A54DFF2389FD6E8A58F2CAE384AFB68"
+                         },
+                         {
+                             "path":  "src/BogieVisualLayout.cs",
+                             "sha256":  "E7402CC8536D857A0DEC7B0A3A1336E2EE529D7CC90D8AA05CE56E20287305E6"
+                         },
+                         {
+                             "path":  "src/BogieVisualModule.cs",
+                             "sha256":  "9941E39E1EDDF7A8B393FF7CFFE6E9824089817FCC3E3EBBFF21EFF4F933F5F3"
+                         },
+                         {
+                             "path":  "src/BogieVisualRuntime.cs",
+                             "sha256":  "A7F885CD54DEC464F174623CF7CE83596D4BF870E3B81F13688458FA328781DF"
+                         },
+                         {
+                             "path":  "src/ChuffFixModule.cs",
+                             "sha256":  "460A86115FBABB6BD7C476089905F259F01D72A36266E5DB6EFD34638D0E54F7"
+                         },
+                         {
+                             "path":  "src/ChuffLoopAdaptation.cs",
+                             "sha256":  "6712C46A01D531A4D859B79380C97A23271A041E22B7204E8B4742D4F710D7BA"
+                         },
+                         {
+                             "path":  "src/ChuffReaderAdaptation.cs",
+                             "sha256":  "5DEBA79ABCDFFE6E488912A3CF104E09A684AE888A6062E716781BCAF01471DF"
+                         },
+                         {
+                             "path":  "src/ControlsBridge.cs",
+                             "sha256":  "26710DE6F5EC64E4525B889C695F14DE8C532890E821507B724EA8D57F9AE693"
+                         },
+                         {
+                             "path":  "src/ControlsConnections.cs",
+                             "sha256":  "CC9757A990FD62FCC212102113BD724E97FB5D7E550E1FEF0B064DA7ED448921"
+                         },
+                         {
+                             "path":  "src/ControlsMath.cs",
+                             "sha256":  "F4627E25294282882B93437A53F17F3995DE87245736892E78A337CD43AA2CFE"
+                         },
+                         {
+                             "path":  "src/ControlsModule.cs",
+                             "sha256":  "61C231F82223D7E642E5FA76F54821580C478E0B1A56383F21C48C0E5FF405BD"
+                         },
+                         {
+                             "path":  "src/ControlsRuntime.cs",
+                             "sha256":  "2376CE10100E79775746279F8573BA1918709FBC311BCD8E92CFC40DB5F1A0D4"
+                         },
+                         {
+                             "path":  "src/DoubleTrackSigns.cs",
+                             "sha256":  "4C28E16EC2FCE701BF32D68284F614D7C8AF17EE9230B71B865AE924E7049527"
+                         },
+                         {
+                             "path":  "src/HudGuardModule.cs",
+                             "sha256":  "E2FBB7929FD3AD5ADBACC2974C3783C0AB937A5B61AE5578372E5DC84A64171B"
+                         },
+                         {
+                             "path":  "src/LoadedPartRepaintFix.cs",
+                             "sha256":  "34B0652055507E616B27C654C97D2555F11923BE282B89405C2948C89485E213"
+                         },
+                         {
+                             "path":  "src/Main.cs",
+                             "sha256":  "D0C994500BA99C7A62E8CD5A18A0FDE0197667484141401A47EC9CD629843F66"
+                         },
+                         {
+                             "path":  "src/SkinDamageFix.cs",
+                             "sha256":  "EC9A96AEDB9E4F52EAAADC24E0636E8BCDE0E0A25D186B1087FAC285C022D38B"
+                         },
+                         {
+                             "path":  "src/SkinRegistrationFix.cs",
+                             "sha256":  "9DD83E78C8557D83A6C4D6AAF9D80A21F5170C4F17E90E645E792FE2D6BDB9DA"
+                         },
+                         {
+                             "path":  "src/SmokeColorFix.cs",
+                             "sha256":  "D7D422A661F20EC7F68CEE81B0953F848E3DD08B886C79FF99EE6E62FF436BEA"
+                         },
+                         {
+                             "path":  "src/SmokeFixModule.cs",
+                             "sha256":  "8F256FE6EC1F453E9278E5EA010692F0D5B0759942BCE137E4D3ECFD5C90917C"
+                         },
+                         {
+                             "path":  "src/SoundDirectAudio.cs",
+                             "sha256":  "3A156193067DC6E99C26F776209F78B5963F3D805B884EC8FDEA3BB20B9AFCE1"
+                         },
+                         {
+                             "path":  "src/SoundEngine.cs",
+                             "sha256":  "E4DDB1029AC85D5286C949941D2EB7E1B9CE5BBC2C476D53E29E7C8D79B2B2E9"
+                         },
+                         {
+                             "path":  "src/SoundPitchModule.cs",
+                             "sha256":  "3790D3BDF8808BB008855910B191BD6C8F79DE4666A27DDBCB4D2775A1A4E072"
+                         },
+                         {
+                             "path":  "src/SoundPitchRules.cs",
+                             "sha256":  "48C55595C2185825305AFBD1B537620881CEB9312A6DD0AFBAB586BA65E28451"
+                         },
+                         {
+                             "path":  "src/SoundStockAudio.cs",
+                             "sha256":  "A90012E5110E88D861B97A5F6A60CA62C31B73869745BBEB9C406A7D21FD6D1A"
+                         }
+                     ],
+    "reproduced":  "Skin Manager scorch overwrite; loaded cab, door and control surfaces left in the old paint after a repaint; six embedded skin configs rejected before controlled CCL registration and automatically discovered after it with the fix; native DoubleTrack sign transform corrections.",
+    "preserved":  [
+                      "Native exploded flag and thresholds",
+                      "Normal healthy paint application",
+                      "Changed-while-disabled theme selection",
+                      "Independent vehicle damage flags",
+                      "Other Harmony patch owners",
+                      "Sign height and facing",
+                      "Unlisted objects",
+                      "Desired options across dependencies/conflicts",
+                      "Independent module lifecycle",
+                      "Native per-engine chuff timing and saved Sound group preferences"
+                  ],
+    "remaining":  [
+                      "Full clean UMM/game boot with real embedded CCL pack and no companion",
+                      "Actual CCL bundle import/full-game registration and startup acceptance",
+                      "Real HUD force/power/slip and Unity speed acquisition",
+                      "Rendered native smoke appearance",
+                      "Live CCL controls including both Leader cabs/Rewired/focus/physics and releases",
+                      "Listening acceptance of steam/non-steam sound, pooling, custom audio/cab exclusions and performance",
+                      "External 4K skin transition and SM-disabled gameplay",
+                      "DoubleTrack world-generation coroutine and real map traversal",
+                      "Physical explosion and complete TrainCarExplosion orchestration",
+                      "Real vehicle interior/exterior streaming",
+                      "SaveManager save/reload",
+                      "5AT-specific actual appearance",
+                      "Live repair UI and GUI",
+                      "Chuff listening/real-pack acceptance including stock, compound, articulated and geared steam locomotives; crawl/loops/high speed/stop/reverse/slip/reload"
+                  ],
+    "bogieReference":  {
+                           "coverage":  "Smoothed rail heading, exact pose restoration, native fallbacks and vehicle selection with real game types on generated rail. No standalone baseline: smoothing no longer uses mesh copies. Real vehicle packs and live appearance and performance remain separate."
+                       },
+    "chuffReference":  {
+                           "version":  "0.2.1",
+                           "sha256":  "6F9E29BA4FF3427B6E2B334FE6C97942E6382C63EA7D0DE30C8F9B8A2C63582A",
+                           "negativeControl":  "0.2.0 reproduces 109 passes / 3 expected routing failures, excluded from candidate totals",
+                           "coverage":  "Source-linked adapter plus exact-DLL native Play Mode/PCM; no audible or real-pack acceptance."
+                       },
+    "installed":  false,
+    "gameLaunched":  false,
+    "publiclyUploaded":  false
 }

@@ -14,10 +14,10 @@ Download the [1.0.0-rc.4 prerelease](https://github.com/james-taplin/dads-toolbo
 | CCL Control Fix | Repairs missing control connections and fixes some shared-control, rear-cab and HUD input issues on CCL locomotives. |
 | Loco Sound Pitch | Adjusts native exterior locomotive sounds to better suit the size of CCL steam and diesel locomotives. |
 | Chuff Fix | Matches steam chuff banks and running loops to each engine's native exhaust timing, including articulated and multi-cylinder locomotives. Supports vanilla and CCL stock. |
-| Skin Manager fixes | Three switches preserve scorch damage, register embedded CCL skins and prevent automatic primer. The last is on by default and leaves saved and manual paint alone. |
+| Skin Manager fixes | Four switches preserve scorch damage, register embedded CCL skins, repaint loaded doors and controls with the body, and prevent automatic primer. The last is on by default and leaves saved and manual paint alone. |
 | CCL Smoke Fix | Corrects stack-smoke colour and opacity on affected CCL locomotives. |
 | DoubleTrack sign clearance | Moves generated signs clear of nearby tracks. |
-| Bogie Visual Smoothing | Smooths visual copies of bogies while retaining native steering, physics and wheel/rod animation. Supports vanilla and CCL stock. |
+| Bogie Visual Smoothing | Smooths how nearby moving bogies turn along the rail. Native steering, physics and wheel/rod animation are unchanged. Supports vanilla and CCL stock. |
 
 Only the fixes relevant to your installed mods run. A missing dependency leaves that fix inactive and keeps your chosen settings.
 

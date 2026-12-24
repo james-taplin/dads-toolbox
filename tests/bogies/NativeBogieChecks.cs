@@ -18,7 +18,7 @@ using Object = UnityEngine.Object;
 public static class NativeBogieChecks
 {
     const BindingFlags BF = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
-    static Assembly toolbox, harmony, standalone;
+    static Assembly toolbox, harmony;
     static string output, game, dll;
     static int passed, failed;
     static readonly StringBuilder report = new StringBuilder();
@@ -106,23 +106,16 @@ public static class NativeBogieChecks
             Assembly.LoadFrom(Path.Combine(game, "DerailValley_Data/Managed/Assembly-CSharp.dll"));
             report.AppendLine("Toolbox SHA256: " + Hash(dll));
             report.AppendLine("Host: isolated Unity Editor Play Mode, empty scene; Application.isPlaying=" + Application.isPlaying);
-            var legacy = Environment.GetEnvironmentVariable("TOOLBOX_BOGIE_STANDALONE");
-            if (!string.IsNullOrEmpty(legacy) && File.Exists(legacy)) { standalone = Assembly.LoadFrom(legacy); report.AppendLine("Standalone SHA256: " + Hash(legacy)); }
             SuppressFixtureCallbacks();
             ((IList)Get(T("UnityModManagerNet.UnityModManager"), "modEntries")).Clear();
             RunCase("module lifetime", ModuleChecks);
             RunCase("cleanup failure ownership and retry", CleanupFailureChecks);
-            RunCase("native discovery and constraints", DiscoveryChecks);
-            RunCase("native geometry and animation", GeometryChecks);
-            RunCase("external visibility and coupler ownership", VisibilityChecks);
-            RunCase("native camera visibility scopes", CameraVisibilityChecks);
-            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TOOLBOX_BOGIE_S060")))
-                RunCase("Rearranged S060 hide and restore", S060VisibilityChecks);
-            RunCase("yielded mapping cancellation and retry", CancellationChecks);
-            RunCase("native skin and yielded skeleton replacement", SkinChecks);
-            RunCase("world, callbacks and deletion", RuntimeChecks);
-            RunCase("standalone constant and pose parity", ParityChecks);
-            RunCase("standalone and integrated native visual comparison", VisualComparisonChecks);
+            RunCase("smoothed rail heading", HeadingChecks);
+            RunCase("drawing and restoration", PresentationChecks);
+            RunCase("native fallbacks", SafetyChecks);
+            RunCase("constrained visuals and couplers", FollowerChecks);
+            RunCase("vehicle selection", SelectionChecks);
+            RunCase("camera callbacks", CallbackChecks);
             RunCase("parent integration", ParentChecks);
         }
         catch (Exception ex) { Check(false, "harness setup: " + ex); }
@@ -131,7 +124,7 @@ public static class NativeBogieChecks
             foreach (var module in modules) try { Call(module, "Unload"); } catch (Exception ex) { Check(false, "module cleanup: " + ex.Message); }
             foreach (var obj in objects.AsEnumerable().Reverse()) if (obj) Object.DestroyImmediate(obj);
             foreach (var patch in patches) try { Call(patch, "UnpatchAll", "dads-toolbox-fixture.bogies"); } catch { }
-            report.AppendLine("Scope: native Unity Play Mode and exact DLL; actual enable/disable/destroy callbacks plus explicit world/iterator inputs, seeded renderer/layout data, suppressed fixture-owned game startup callbacks. No game packs, player inputs, real camera ordering, native constraint solver scheduling, GPU draw, physics-track following or live smoothing/performance acceptance.");
+            report.AppendLine("Scope: exact DLL, real camera renders and real Bogie, TrainCar, RailTrack and rail guide types in isolated Unity Play Mode, on generated rail and vehicles with game startup callbacks suppressed. No game boot, vehicle packs, moving physics, VR or in-game appearance or performance acceptance.");
             report.AppendLine("Checks: " + passed + "; failures: " + failed);
             report.AppendLine("RESULT: " + passed + " passed, " + failed + " failed.");
             File.WriteAllText(Path.Combine(output, "native-fixture-checks.txt"), report.ToString());
@@ -152,7 +145,7 @@ public static class NativeBogieChecks
         var patch = New(harmony.GetType("HarmonyLib.Harmony", true), "dads-toolbox-fixture.bogies"); patches.Add(patch);
         var hm = New(harmony.GetType("HarmonyLib.HarmonyMethod", true), typeof(NativeBogieChecks).GetMethod("FixtureBehaviour", BF));
         var method = patch.GetType().GetMethod("Patch");
-        foreach (string name in new[] { "TrainCar", "Bogie", "CarSpawner", "Coupler", "ChainCouplerInteraction", "VisualCouplerInit", "CouplingHoseRig" })
+        foreach (string name in new[] { "TrainCar", "Bogie", "CarSpawner", "RailTrack", "Coupler", "ChainCouplerInteraction", "VisualCouplerInit", "CouplingHoseRig" })
             foreach (string callback in new[] { "Awake", "Start", "OnEnable", "OnDisable", "OnDestroy" })
             {
                 var target = T(name).GetMethod(callback, BF);
@@ -162,6 +155,8 @@ public static class NativeBogieChecks
         var cameraGetter = T("PlayerManager").GetProperty("ActiveCamera", BF).GetGetMethod(true);
         var cameraPrefix = New(harmony.GetType("HarmonyLib.HarmonyMethod", true), typeof(NativeBogieChecks).GetMethod("SelectFixtureCamera", BF));
         var cameraPatch = new object[method.GetParameters().Length]; cameraPatch[0] = cameraGetter; cameraPatch[1] = cameraPrefix; method.Invoke(patch, cameraPatch);
+        var world = new object[method.GetParameters().Length]; world[0] = T("WorldStreamingInit").GetProperty("IsLoaded", BF).GetGetMethod(true);
+        world[1] = New(harmony.GetType("HarmonyLib.HarmonyMethod", true), typeof(NativeBogieChecks).GetMethod("FixtureWorldLoaded", BF)); method.Invoke(patch, world);
         var failure = New(harmony.GetType("HarmonyLib.HarmonyMethod", true), typeof(NativeBogieChecks).GetMethod("MaybeThrowShutdown", BF));
         var shutdown = new object[method.GetParameters().Length]; shutdown[0] = Runtime.GetMethod("Shutdown", BF); shutdown[1] = failure; method.Invoke(patch, shutdown);
     }
@@ -225,367 +220,273 @@ public static class NativeBogieChecks
         }
         finally { shutdownFailureTarget = null; shutdownFailuresRemaining = 0; }
     }
-    sealed class Fixture
+    // Real game types on generated rail ------------------------------------------
+    const float Radius = 80f;
+    static Type PointType => T("DV.PointSet.EquiPointSet").GetNestedType("Point", BF);
+    static float Bend(double s) => (float)(s / Radius) * Mathf.Rad2Deg;
+    static Vector3 Place(double s) => new Vector3(Radius * (1 - Mathf.Cos((float)s / Radius)), 0, Radius * Mathf.Sin((float)s / Radius));
+
+    // An 80 m curve built the way the game does it: guide points half a metre
+    // apart, resampled from source points 2 m apart.
+    static Component Rail(double from, double to, bool reversed)
     {
-        internal GameObject root, owner;
-        internal Component car, bogie;
-        internal Rigidbody body, bogieBody;
-        internal Mesh mesh;
-        internal Renderer renderer;
-        internal object layout, binding;
-        internal Fixture(string name)
+        var setType = T("DV.PointSet.EquiPointSet"); var vector = PointType.GetField("position").FieldType;
+        int n = (int)Math.Round((to - from) / 2);
+        var points = Array.CreateInstance(PointType, n + 1);
+        for (int i = 0; i <= n; i++)
         {
-            root = Keep(new GameObject(name)); root.SetActive(false); nativeRoots.Add(root);
-            car = root.AddComponent(T("TrainCar")); ((Behaviour)car).enabled = false;
-            body = root.GetComponent<Rigidbody>(); if (!body) body = root.AddComponent<Rigidbody>(); Set(car, "rb", body);
-            owner = new GameObject("Native bogie"); owner.transform.SetParent(root.transform, false);
-            bogie = owner.AddComponent(T("Bogie")); ((Behaviour)bogie).enabled = false;
-            bogieBody = owner.GetComponent<Rigidbody>(); if (!bogieBody) bogieBody = owner.AddComponent<Rigidbody>(); Set(bogie, "rb", bogieBody);
-            if (!body || !bogieBody) throw new InvalidOperationException("Fixture requires actual native Rigidbody components.");
-            var visible = new GameObject("Native wheel and rod"); visible.transform.SetParent(owner.transform, false);
-            mesh = Keep(new Mesh()); mesh.vertices = new[] { Vector3.zero, Vector3.right, Vector3.up }; mesh.triangles = new[] { 0, 1, 2 }; mesh.RecalculateBounds();
-            visible.AddComponent<MeshFilter>().sharedMesh = mesh; renderer = visible.AddComponent<MeshRenderer>();
-            root.SetActive(true);
-            layout = New(Core("VisualLayout+Layout")); Set(layout, "car", car);
-            binding = New(Core("VisualBinding"), owner.transform, owner.transform, false, bogie);
-            Set(binding, "ReferenceFrame", root.transform); Set(binding, "Available", true);
-            ((IList)Get(layout, "bindings")).Add(binding); ((IList)Get(layout, "renderers")).Add(renderer);
+            double s = from + (to - from) * (reversed ? n - i : i) / n; var p = Place(s);
+            points.SetValue(Activator.CreateInstance(PointType, Activator.CreateInstance(vector, (double)p.x, (double)p.y, (double)p.z),
+                Quaternion.Euler(0, Bend(s) + (reversed ? 180 : 0), 0) * Vector3.forward, Vector3.up, i), i);
         }
-        internal object Proxy() { var proxy = New(Core("VisualSmoother"), layout); Drain((IEnumerator)Call(proxy, "BuildSteps")); return proxy; }
-        internal void Sample(float time = 1) => Call(Get(binding, "History"), "Sample", owner.transform.localPosition, owner.transform.localRotation, time, .02f);
+        var source = New(setType); Set(source, "points", points); Call(source, "RecalculateSpans");
+        var guide = Call(setType, "ResampleEquidistant", source, .5f, 0f, false, true);
+        var root = Keep(new GameObject("Generated rail")); root.SetActive(false); nativeRoots.Add(root);
+        var track = root.AddComponent(T("RailTrack")); Set(track, "pointSet", guide);
+        root.SetActive(true); return track;
     }
-    static void DiscoveryChecks()
+    static double Length(Component track) => (double)Get(Get(track, "pointSet"), "span");
+    static void Join(Component a, string endOfA, Component b, bool startOfB)
     {
-        var f = new Fixture("Vanilla native discovery");
-        var constrained = new GameObject("Constrained visual owner"); constrained.transform.SetParent(f.root.transform, false);
-        var constraint = constrained.AddComponent<PositionConstraint>(); constraint.AddSource(new ConstraintSource { sourceTransform = f.owner.transform, weight = 1 }); constraint.weight = 1; constraint.constraintActive = true;
-        var layout = New(Core("VisualLayout+Layout")); Set(layout, "car", f.car); Drain((IEnumerator)Call(Core("VisualLayout"), "Discover", layout));
-        var bindings = ((IList)Get(layout, "bindings")).Cast<object>().ToArray();
-        Check(bindings.Any(b => (Transform)Get(b, "SourceRoot") == f.owner.transform), "actual native Bogie component yields a visual owner without CCL metadata");
-        Check(bindings.Any(b => (Transform)Get(b, "SourceRoot") == constrained.transform && (bool)Get(b, "PresentationSample")), "native position constraint with one bogie association uses final-pose sampling");
-        var other = new GameObject("Second native bogie"); other.SetActive(false); other.transform.SetParent(f.root.transform, false);
-        var bogie2 = other.AddComponent(T("Bogie")); ((Behaviour)bogie2).enabled = false; other.SetActive(true);
-        constraint.AddSource(new ConstraintSource { sourceTransform = other.transform, weight = 1 });
-        var ambiguous = New(Core("VisualLayout+Layout")); Set(ambiguous, "car", f.car); Drain((IEnumerator)Call(Core("VisualLayout"), "Discover", ambiguous));
-        Check(((IList)Get(ambiguous, "nativeOnly")).Contains(constrained.transform), "multi-bogie constraint ambiguity stays native");
-        Check(constraint.sourceCount == 2 && constraint.GetSource(0).sourceTransform == f.owner.transform && constraint.weight == 1, "discovery preserves native constraint sources and weights");
+        var branch = FormatterServices.GetUninitializedObject(Field(a.GetType(), endOfA).FieldType);
+        Set(branch, "track", b); Set(branch, "first", startOfB); Set(a, endOfA, branch);
     }
-    static void GeometryChecks()
+
+    sealed class Car
     {
-        var f = new Fixture("Native proxy animation"); var proxy = f.Proxy();
-        try
-        {
-            Check(!(bool)Get(f.binding, "History").GetType().GetProperty("Ready").GetValue(Get(f.binding, "History"), null) && !f.renderer.forceRenderingOff, "building proxies leaves original meshes visible before pose history is ready");
-            f.Sample(); var originalPosition = f.owner.transform.position; var originalBodyPose = f.bogieBody.position;
-            Call(proxy, "Present", 1.02f, false, true);
-            Check(f.renderer.forceRenderingOff && ((IEnumerable)Property(proxy, "ProxyRenderers")).Cast<Renderer>().All(r => r.enabled), "ready presentation hides native renderer and enables its actual Unity mesh copy");
-            var wheel = f.renderer.transform; wheel.localRotation = Quaternion.Euler(35, 7, 1); wheel.localPosition = new Vector3(.02f, .03f, .04f);
-            Call(proxy, "Present", 1.03f, false, true); var copy = (Transform)Call(proxy, "CopyOf", wheel);
-            Check(Quaternion.Angle(copy.localRotation, wheel.localRotation) < .001f && Near(copy.localPosition, wheel.localPosition), "wheel/rod local animation is copied exactly without filtering");
-            Check(Near(f.owner.transform.position, originalPosition) && Near(f.bogieBody.position, originalBodyPose), "proxy presentation leaves native visual root and Rigidbody position untouched");
-            Set(f.binding, "PresentationSample", true); Set(f.binding, "FilterPosition", true); Set(f.binding, "FilterRotation", false);
-            f.owner.transform.localPosition = new Vector3(.01f, 0, 0); f.owner.transform.localRotation = Quaternion.Euler(0, 8, 0);
-            Call(proxy, "Present", 1.05f, false, true); var ownerCopy = (Transform)Call(proxy, "CopyOf", f.owner.transform);
-            Check(Quaternion.Angle(ownerCopy.rotation, f.owner.transform.rotation) < .001f, "position-only final constraint output retains exact native rotation");
-            Check((int)Property(Get(f.binding, "History"), "Samples") >= 2, "final-constrained owner samples native rendered pose without a fixed-step callback");
-            Set(f.binding, "Radius", 9f); object[] limit = { f.owner.transform.position + Vector3.right, Quaternion.Euler(0, 90, 0) };
-            Call(f.binding, "LimitPresentation", limit);
-            Check(Vector3.Distance((Vector3)limit[0], f.owner.transform.position) <= .0201f && Quaternion.Angle((Quaternion)limit[1], f.owner.transform.rotation) < .21f, "long assembly presentation respects translation and remaining angular envelope");
-        }
-        finally { Call(proxy, "Dispose"); }
-        Check(!f.renderer.forceRenderingOff && !((GameObject)Property(proxy, "Container")).activeSelf, "disposing presented proxy restores original renderer and synchronously hides container");
+        internal GameObject root; internal Component car; internal Rigidbody body;
+        internal readonly List<Component> bogies = new List<Component>();
+        internal readonly List<Transform> visuals = new List<Transform>(), wheels = new List<Transform>(), solids = new List<Transform>();
     }
-    static void EndPresentationIfAvailable(object proxy)
-    { proxy.GetType().GetMethod("EndPresentation", BF)?.Invoke(proxy, null); }
-    static bool CopiesHidden(object proxy) => ((IEnumerable)Property(proxy, "ProxyRenderers")).Cast<Renderer>().All(r => !r.enabled);
-    static void VisibilityChecks()
+    static Mesh cube; static Material paint;
+    static GameObject Box(string name, Transform parent, Vector3 at)
     {
-        var f = new Fixture("External coupler visibility"); var proxy = f.Proxy();
-        try
-        {
-            f.Sample(); Call(proxy, "Present", 1.02f, false, true); EndPresentationIfAvailable(proxy);
-            f.renderer.forceRenderingOff = true; // Same native API used by another mod after mapping.
-            Call(proxy, "Present", 1.03f, false, true);
-            Check(CopiesHidden(proxy), "external forceRenderingOff after mapping hides the visual copy");
-            EndPresentationIfAvailable(proxy);
-            Check(f.renderer.forceRenderingOff, "ending presentation preserves the external hidden state");
-            Call(proxy, "Dispose");
-            Check(f.renderer.forceRenderingOff, "feature cleanup does not resurrect a renderer hidden by another mod");
-        }
-        finally { Call(proxy, "Dispose"); }
-        var toggled = new Fixture("External visibility round trip"); var toggledProxy = toggled.Proxy();
-        try
-        {
-            toggled.Sample(); Call(toggledProxy, "Present", 1.02f, false, true); Call(toggledProxy, "EndPresentation");
-            Check(!toggled.renderer.forceRenderingOff && CopiesHidden(toggledProxy), "camera end restores native visibility and disables copies between renders");
-            toggled.renderer.enabled = false; Call(toggledProxy, "Present", 1.03f, false, true);
-            Check(CopiesHidden(toggledProxy) && !toggled.renderer.enabled, "external Renderer.enabled=false remains authoritative");
-            Call(toggledProxy, "EndPresentation"); toggled.renderer.enabled = true;
-            toggled.renderer.forceRenderingOff = true; Call(toggledProxy, "Present", 1.04f, false, true);
-            Check(CopiesHidden(toggledProxy), "external hiding stays authoritative across repeated presentation");
-            Call(toggledProxy, "EndPresentation"); toggled.renderer.forceRenderingOff = false;
-            Call(toggledProxy, "Present", 1.05f, false, true);
-            Check(!CopiesHidden(toggledProxy) && toggled.renderer.forceRenderingOff, "external unhide resumes smoothing without remapping");
-            Call(toggledProxy, "EndPresentation"); toggled.root.SetActive(false);
-            Call(toggledProxy, "Present", 1.06f, false, true);
-            Check(CopiesHidden(toggledProxy) && !toggled.renderer.forceRenderingOff, "inactive source hierarchy never presents a visible copy");
-            Call(toggledProxy, "EndPresentation"); toggled.root.SetActive(true);
-            Call(toggledProxy, "Present", 1.07f, false, true); Call(toggledProxy, "EndPresentation");
-            Object.DestroyImmediate(toggled.renderer); bool replaced = false;
-            try { Call(toggledProxy, "Present", 1.08f, false, true); }
-            catch (Exception ex) { replaced = ex.GetType() == Core("VisualLayoutChangedException"); }
-            Call(toggledProxy, "Dispose");
-            Check(replaced && !((GameObject)Property(toggledProxy, "Container")).activeSelf, "removed source renderer discards stale copies through replacement cleanup");
-        }
-        finally { Call(toggledProxy, "Dispose"); }
-        var native = new Fixture("Native coupling stays native");
-        native.root.SetActive(false);
-        var coupling = new GameObject("Gameplay coupler"); coupling.transform.SetParent(native.owner.transform, false);
-        coupling.AddComponent(T("Coupler"));
-        coupling.AddComponent<MeshFilter>().sharedMesh = native.mesh; var couplingRenderer = coupling.AddComponent<MeshRenderer>();
-        var visual = coupling.AddComponent(T("VisualCouplerInit"));
-        var detached = new List<Renderer>();
-        foreach (string part in new[] { "chain", "hoses" })
-        {
-            var node = new GameObject("Reparented " + part); node.transform.SetParent(native.owner.transform, false);
-            node.AddComponent<MeshFilter>().sharedMesh = native.mesh; detached.Add(node.AddComponent<MeshRenderer>());
-            Set(visual, part, node.transform);
-        }
-        native.root.SetActive(true);
-        var layout = New(Core("VisualLayout+Layout")); Set(layout, "car", native.car); Drain((IEnumerator)Call(Core("VisualLayout"), "Discover", layout));
-        var nativeProxy = New(Core("VisualSmoother"), layout);
-        try
-        {
-            Drain((IEnumerator)Call(nativeProxy, "BuildSteps"));
-            Check(!(bool)Call(nativeProxy, "Owns", couplingRenderer) && (bool)Call(nativeProxy, "Owns", native.renderer), "native Coupler hierarchy is excluded while ordinary bogie meshes still map");
-            Check(detached.All(r => !(bool)Call(nativeProxy, "Owns", r)), "native coupling references exclude reparented chain and hose renderers");
-            var watch = ((IList)Get(layout, "watches")).Cast<object>().Single(w => (Transform)Get(w, "source") == coupling.transform);
-            var components = coupling.GetComponents<Component>().ToList();
-            int before = (int)Call(Core("VisualLayout"), "Fingerprint", components, nativeProxy);
-            Set(visual, "hoses", null);
-            Check(before != (int)Call(Core("VisualLayout"), "Fingerprint", components, nativeProxy), "changed native hose ownership invalidates the cached layout");
-        }
-        finally { Call(nativeProxy, "Dispose"); }
+        if (!cube) { var t = GameObject.CreatePrimitive(PrimitiveType.Cube); cube = t.GetComponent<MeshFilter>().sharedMesh; Object.DestroyImmediate(t); paint = Keep(new Material(Shader.Find("Unlit/Color")) { color = Color.red }); }
+        var node = new GameObject(name); node.transform.SetParent(parent, false); node.transform.localPosition = at;
+        node.AddComponent<MeshFilter>().sharedMesh = cube; node.AddComponent<MeshRenderer>().sharedMaterial = paint; return node;
     }
-    static void S060VisibilityChecks()
+    static Car MakeCar(string name, Component track, double span, int direction = 1, int count = 2, float speed = 10)
     {
-        string path = Environment.GetEnvironmentVariable("TOOLBOX_BOGIE_S060");
-        var s060 = Assembly.LoadFrom(path); report.AppendLine("S060 SHA256: " + Hash(path));
-        var f = new Fixture("S060 copied rear gear"); var proxy = f.Proxy();
-        var editsType = s060.GetType("RearrangedS060.S060TenderBody+Edits", true);
-        var edits = Activator.CreateInstance(editsType, true);
-        Component watcher = null;
-        try
+        var c = new Car { root = Keep(new GameObject(name)) }; c.root.SetActive(false); nativeRoots.Add(c.root);
+        c.root.transform.position = Place(span - 4); c.root.transform.rotation = Quaternion.Euler(0, Bend(span - 4), 0);
+        c.car = c.root.AddComponent(T("TrainCar")); ((Behaviour)c.car).enabled = false;
+        c.body = c.root.GetComponent<Rigidbody>(); if (!c.body) c.body = c.root.AddComponent<Rigidbody>(); c.body.useGravity = false; Set(c.car, "rb", c.body);
+        for (int i = 0; i < count; i++)
         {
-            f.Sample(); Call(proxy, "Present", 1.02f, false, true); Call(proxy, "EndPresentation");
-            editsType.GetMethod("Hide", BF, null, new[] { typeof(Renderer) }, null).Invoke(edits, new object[] { f.renderer });
-            Call(proxy, "Present", 1.03f, false, true);
-            Check(CopiesHidden(proxy) && f.renderer.enabled && f.renderer.forceRenderingOff,
-                "actual S060 one-time Hide(Renderer) hides an already mapped copy");
-            Call(proxy, "EndPresentation"); Call(edits, "Restore");
-            Call(proxy, "Present", 1.04f, false, true);
-            Check(!CopiesHidden(proxy), "actual S060 Restore resumes presentation without a rebuild");
-            Call(proxy, "EndPresentation");
-            watcher = f.root.AddComponent(s060.GetType("RearrangedS060.S060TenderRearGear", true));
-            Set(watcher, "Roots", new[] { f.owner.transform }); Call(watcher, "Refresh");
-            Call(proxy, "Present", 1.05f, false, true);
-            Check(!f.renderer.enabled && f.renderer.forceRenderingOff && CopiesHidden(proxy),
-                "actual S060 rear-gear watcher hides mapped meshes through both native visibility flags");
-            Call(proxy, "EndPresentation"); Call(proxy, "Dispose");
-            var rope = new GameObject("Late native hose rope"); rope.transform.SetParent(f.owner.transform, false);
-            rope.AddComponent<MeshFilter>().sharedMesh = f.mesh; var ropeRenderer = rope.AddComponent<MeshRenderer>();
-            ((IList)Get(f.layout, "renderers")).Add(ropeRenderer); proxy = f.Proxy();
-            Call(watcher, "Refresh"); Call(proxy, "Present", 1.06f, false, true);
-            Check(!ropeRenderer.enabled && ropeRenderer.forceRenderingOff && CopiesHidden(proxy),
-                "actual S060 watcher discovers and hides a later-created mapped hose rope");
-            Call(proxy, "EndPresentation"); Call(watcher, "Dispose"); watcher = null;
-            Check(f.renderer.enabled && !f.renderer.forceRenderingOff && ropeRenderer.enabled && !ropeRenderer.forceRenderingOff,
-                "actual S060 watcher restores native visibility without capturing Toolbox camera suppression");
-            Call(proxy, "Present", 1.07f, false, true);
-            Check(!CopiesHidden(proxy), "restored S060 gear can present again");
+            var owner = new GameObject("Bogie " + i); owner.transform.SetParent(c.root.transform, false);
+            var bogie = owner.AddComponent(T("Bogie")); ((Behaviour)bogie).enabled = false;
+            var body = owner.GetComponent<Rigidbody>(); if (!body) body = owner.AddComponent<Rigidbody>(); body.useGravity = false; Set(bogie, "rb", body);
+            var visual = Box("bogie_car", owner.transform, new Vector3(0, .5f, 0)); c.visuals.Add(visual.transform);
+            var axle = new GameObject("[axle]"); axle.transform.SetParent(visual.transform, false); c.wheels.Add(Box("Wheel", axle.transform, new Vector3(0, 0, .9f)).transform);
+            var solid = Box("Collider and its mesh", owner.transform, Vector3.zero); solid.AddComponent<BoxCollider>(); c.solids.Add(solid.transform);
+            c.bogies.Add(bogie); Set(bogie, "trackDirection", direction); Put(bogie, track, span - i * 8);
         }
-        finally
-        {
-            Call(proxy, "EndPresentation");
-            if (watcher) Call(watcher, "Dispose");
-            Call(edits, "Restore"); Call(proxy, "Dispose");
-        }
+        c.root.SetActive(true); c.body.velocity = c.root.transform.forward * speed;
+        foreach (var b in c.bogies) ((Rigidbody)Get(b, "rb")).velocity = b.transform.forward * speed;
+        return c;
     }
-    static void CameraVisibilityChecks()
+    // Where Bogie.FixedUpdate would put it: exactly on its rail guide.
+    static void Put(Component bogie, Component track, double span)
     {
-        var f = new Fixture("Native camera scope car"); var proxy = f.Proxy();
-        f.Sample(); Call(proxy, "Present", 1.02f, false, true); Call(proxy, "EndPresentation");
-        var runtime = NewRuntime();
-        var live = New(Core("VisualRuntime+LiveCar")); Set(live, "car", f.car); Set(live, "smoother", proxy);
-        ((IList)Get(runtime, "active")).Add(live); ((IDictionary)Get(runtime, "cars"))[f.car] = live;
-        var primary = Keep(new GameObject("Fixture player camera")).AddComponent<Camera>();
-        var nested = Keep(new GameObject("Fixture icon camera")).AddComponent<Camera>();
-        var target = Keep(new RenderTexture(16, 16, 16));
-        primary.targetTexture = target; nested.targetTexture = target; primary.cullingMask = nested.cullingMask = 0;
-        bool nesting = false, externalHidden = false; int primaryCalls = 0, nestedCalls = 0, postCalls = 0;
+        var guide = Get(track, "pointSet"); var traveller = Activator.CreateInstance(T("DV.PointSet.PointSetTraveller"), guide, false);
+        Call(traveller, "MoveToSpan", span); Set(bogie, "track", track); Set(bogie, "traveller", traveller);
+        var p = Get(traveller, "worldPosition"); float direction = (int)Get(bogie, "trackDirection");
+        bogie.transform.position = new Vector3((float)(double)Get(p, "x"), (float)(double)Get(p, "y"), (float)(double)Get(p, "z"));
+        bogie.transform.rotation = Quaternion.LookRotation((Vector3)Get(traveller, "worldForward") * direction, (Vector3)Get(traveller, "worldUp"));
+    }
+    static bool Heading(Component bogie, out Quaternion rotation)
+    { object[] args = { bogie, bogie.transform.position, Quaternion.identity }; bool ok = (bool)Core("BogieRailHeading").GetMethod("TryGet", BF).Invoke(null, args); rotation = (Quaternion)args[2]; return ok; }
+    static object Layout(Component runtime, Car c) { var layout = New(Core("VisualLayout"), c.car); ((IList)Get(runtime, "active")).Add(layout); return layout; }
+    static List<Transform> Parts(object layout) => ((IEnumerable)Get(layout, "parts")).Cast<object>().Select(p => (Transform)Get(p, "transform")).ToList();
+    static int ActiveCount(Component runtime) => ((IList)Get(runtime, "active")).Count;
+
+    static void HeadingChecks()
+    {
+        // Rails met forwards, backwards, and forwards again.
+        var a = Rail(0, 60, false); var b = Rail(60, 90, true); var c = Rail(90, 150, false);
+        Join(a, "outBranch", b, false); Join(b, "outBranch", a, false); Join(b, "inBranch", c, true); Join(c, "inBranch", b, true);
+        var car = MakeCar("Heading car", a, 20, 1, 1); var bogie = car.bogies[0];
+        var native = new List<float>(); var smooth = new List<float>(); bool all = true;
+        const double step = .05;
+        for (double s = 5; s < 140; s += step)
+        {
+            var track = s < 60 ? a : s < 90 ? b : c; int direction = track == b ? -1 : 1;
+            Set(bogie, "trackDirection", direction); Put(bogie, track, s < 60 ? s : s < 90 ? Length(b) - (s - 60) : s - 90);
+            Quaternion q; all &= Heading(bogie, out q);
+            native.Add(Mathf.DeltaAngle(Bend(s), bogie.transform.eulerAngles.y)); smooth.Add(Mathf.DeltaAngle(Bend(s), q.eulerAngles.y));
+        }
+        Check(all, "every position along three joined rails has a smoothed heading");
+        double before = Unevenness(native, step), after = Unevenness(smooth, step);
+        report.AppendLine("MEASURE heading unevenness on an 80 m curve: native " + before.ToString("F3") + ", smoothed " + after.ToString("F3") + " degrees per metre; worst smoothed error " + smooth.Max(x => Mathf.Abs(x)).ToString("F3") + " degrees");
+        Check(before > .1 && after < before * .15, "smoothing removes at least 85% of the rail guide's stepped turning");
+        Check(smooth.Max(x => Mathf.Abs(x)) < native.Max(x => Mathf.Abs(x)) && Mathf.Abs(smooth.Average()) < .1f, "smoothed heading follows the true curve without lag, including across rail joints");
+
+        Set(bogie, "trackDirection", 1); Put(bogie, a, 30); Quaternion forward, back; Heading(bogie, out forward);
+        Set(bogie, "trackDirection", -1); Put(bogie, a, 30); Heading(bogie, out back);
+        Check(Mathf.Abs(Quaternion.Angle(forward, back) - 180) < .01f, "a bogie facing the other way along the rail keeps its own facing");
+        Set(bogie, "trackDirection", 1); Put(bogie, a, .3); Quaternion end;
+        Check(Heading(bogie, out end) && Quaternion.Angle(end, bogie.transform.rotation) < 1f, "the end of the line narrows the average instead of bending it");
+        Put(bogie, a, 30); double span = (double)Get(Get(bogie, "traveller"), "pointRelativeSpan"); Heading(bogie, out forward);
+        Check((double)Get(Get(bogie, "traveller"), "pointRelativeSpan") == span, "reading the heading never moves the game's own rail traveller");
+        Set(bogie, "traveller", null); Check(!Heading(bogie, out forward), "a bogie without a rail traveller is left native");
+    }
+    static double Unevenness(List<float> error, double step)
+    { int gap = (int)Math.Round(.4 / step); double sum = 0; for (int i = gap; i < error.Count; i++) { double slope = (error[i] - error[i - gap]) / .4; sum += slope * slope; } return Math.Sqrt(sum / (error.Count - gap)); }
+
+    struct Pose { internal Vector3 position, local; internal Quaternion rotation, localRotation; }
+    static Pose PoseOf(Transform t) => new Pose { position = t.position, rotation = t.rotation, local = t.localPosition, localRotation = t.localRotation };
+    static bool Same(Pose a, Pose b) => a.local.Equals(b.local) && a.localRotation.Equals(b.localRotation) && Near(a.position, b.position) && Quaternion.Angle(a.rotation, b.rotation) < .001f;
+
+    // A guide corner, where the native heading is furthest from the smooth one.
+    static double Corner(Component track, Component bogie)
+    {
+        double best = 0; float most = 0;
+        for (double s = 20; s < 30; s += .05) { Put(bogie, track, s); Quaternion q; Heading(bogie, out q); float angle = Quaternion.Angle(q, bogie.transform.rotation); if (angle > most) { most = angle; best = s; } }
+        return best;
+    }
+    static void PresentationChecks()
+    {
+        var track = Rail(0, 80, false); var car = MakeCar("Presented car", track, 25); var bogie = car.bogies[0];
+        Put(bogie, track, Corner(track, bogie)); Quaternion smooth; Heading(bogie, out smooth);
+        car.wheels[0].localRotation = Quaternion.Euler(77, 0, 0);
+        var runtime = NewRuntime(); var layout = Layout(runtime, car); var parts = Parts(layout);
+        Check(car.visuals.All(parts.Contains), "bogie visuals are smoothed");
+        Check(!car.solids.Any(parts.Contains) && !parts.Any(p => p.GetComponentInChildren<Collider>(true) || p.GetComponentInChildren<Rigidbody>(true)), "nothing carrying a collider or rigidbody is ever moved");
+        Check(!car.wheels.Any(parts.Contains), "animated wheels are carried by their bogie, not repositioned themselves");
+
+        var everything = car.root.GetComponentsInChildren<Transform>(true); var native = everything.Select(PoseOf).ToArray();
+        var bodies = car.root.GetComponentsInChildren<Rigidbody>(true); var bodyPoses = bodies.Select(b => b.position).ToArray(); var bodyTurns = bodies.Select(b => b.rotation).ToArray();
+        int renderers = Object.FindObjectsOfType<Renderer>().Length;
+        var primary = Keep(new GameObject("Fixture player camera")).AddComponent<Camera>(); var nested = Keep(new GameObject("Fixture other camera")).AddComponent<Camera>();
+        var target = Keep(new RenderTexture(16, 16, 16)); primary.targetTexture = nested.targetTexture = target; primary.enabled = nested.enabled = false;
+        int seen = 0, nestedSeen = 0, after = 0; bool nest = true;
         Camera.CameraCallback before = camera =>
         {
-            if (camera == primary)
-            {
-                primaryCalls++;
-                Check(externalHidden ? CopiesHidden(proxy) : !CopiesHidden(proxy) && f.renderer.forceRenderingOff,
-                    "native camera pre-cull uses the source's current visibility");
-                if (!nesting && !externalHidden)
-                {
-                    nesting = true; nested.Render();
-                    Check(f.renderer.forceRenderingOff && !CopiesHidden(proxy), "nested camera completion resumes outer presentation");
-                }
-            }
-            if (camera == nested)
-            { nestedCalls++; Check(!f.renderer.forceRenderingOff && CopiesHidden(proxy), "nested non-player camera sees native visuals without duplicate copies"); }
+            if (camera == nested) { nestedSeen++; return; }
+            if (camera != primary) return; seen++;
+            Check(Quaternion.Angle(car.visuals[0].rotation, smooth) < .02f && Quaternion.Angle(smooth, bogie.transform.rotation) > .05f, "the player's camera draws the bogie at the smoothed heading");
+            Check(Quaternion.Angle(car.wheels[0].localRotation, Quaternion.Euler(77, 0, 0)) < .001f, "wheel animation is drawn unchanged");
+            Check(Near(bogie.transform.position, native[Array.IndexOf(everything, bogie.transform)].position) && Quaternion.Angle(bogie.transform.rotation, native[Array.IndexOf(everything, bogie.transform)].rotation) < .001f && Same(PoseOf(car.solids[0]), native[Array.IndexOf(everything, car.solids[0])]), "the physical bogie and its colliders stay put while drawing");
+            if (nest) { nest = false; nested.Render(); Check(Quaternion.Angle(car.visuals[0].rotation, smooth) < .02f, "a camera drawn inside the player's view does not end smoothing early"); }
         };
-        Camera.CameraCallback after = camera =>
-        {
-            if (camera != primary) return;
-            postCalls++;
-            Check(f.renderer.forceRenderingOff == externalHidden && CopiesHidden(proxy), "native post-render restores external visibility and hides copies");
-        };
-        int preCount = CameraCallbacks(), postCount = PostCameraCallbacks();
+        Camera.CameraCallback done = camera => { if (camera == primary) { after++; Check(everything.Select(PoseOf).Zip(native, Same).All(x => x), "every transform is exactly native again as soon as the camera finishes"); } };
         fixtureActiveCamera = primary;
         try
         {
-            Call(runtime, "OnEnable"); Set(runtime, "presentedFrame", Time.frameCount);
-            Check(CameraCallbacks() == preCount + 1 && PostCameraCallbacks() == postCount + 1, "runtime owns both native pre-cull and post-render callbacks");
-            Camera.onPreCull += before; Camera.onPostRender += after;
-            int samples = (int)Property(Get(f.binding, "History"), "Samples");
+            Camera.onPreCull += before; Camera.onPostRender += done;
             primary.Render(); primary.Render();
-            Check(primaryCalls == 2 && nestedCalls == 1 && postCalls == 2, "real manual renders pair camera callbacks including nested and repeated same-frame cameras");
-            Check((int)Property(Get(f.binding, "History"), "Samples") == samples, "nested and repeated renders do not resample the native pose");
-            externalHidden = true; f.renderer.forceRenderingOff = true; primary.Render();
-            Check(f.renderer.forceRenderingOff && CopiesHidden(proxy), "external hide between real camera renders survives the full next render");
-            externalHidden = false; f.renderer.forceRenderingOff = false;
-            Call(runtime, "BeforeCamera", primary);
-            Check(f.renderer.forceRenderingOff, "interrupted-camera setup acquires suppression");
-            Call(runtime, "OnDisable");
-            Check(!f.renderer.forceRenderingOff && CopiesHidden(proxy) && ((IList)Get(runtime, "cameraScopes")).Count == 0,
-                "disabling during a camera scope restores native rendering and clears scopes");
-            Check(CameraCallbacks() == preCount && PostCameraCallbacks() == postCount, "disable unsubscribes both native camera callbacks");
+            Check(seen == 2 && after == 2 && nestedSeen == 1, "real renders ran the camera callbacks in pairs");
+            Check(bodies.Select(b => b.position).SequenceEqual(bodyPoses) && bodies.Select(b => b.rotation).SequenceEqual(bodyTurns), "rigidbodies are identical after rendering");
+            Check(Object.FindObjectsOfType<Renderer>().Length == renderers && car.root.GetComponentsInChildren<Renderer>(true).All(r => r.enabled && !r.forceRenderingOff), "no mesh is copied or hidden");
+            // Hidden and repainted parts need no tracking, as the real renderers are drawn.
+            var hidden = car.visuals[0].GetComponent<Renderer>(); hidden.forceRenderingOff = true; nest = false; primary.Render();
+            Check(hidden.forceRenderingOff && Object.FindObjectsOfType<Renderer>().Length == renderers, "a part hidden by another mod stays hidden with nothing drawn in its place"); hidden.forceRenderingOff = false;
+
+            Call(runtime, "BeforeCamera", nested); Check(everything.Select(PoseOf).Zip(native, Same).All(x => x), "other cameras see native poses");
+            foreach (string recovery in new[] { "Update", "FixedUpdate", "RefreshMapped", "Shutdown" })
+            {
+                if (ActiveCount(runtime) == 0) Layout(runtime, car);
+                Call(runtime, "BeforeCamera", primary); bool moved = Quaternion.Angle(car.visuals[0].rotation, smooth) < .02f;
+                Call(runtime, recovery); Check(moved && everything.Select(PoseOf).Zip(native, Same).All(x => x), "a render that never finishes is undone by " + recovery);
+            }
         }
-        finally
-        {
-            Camera.onPreCull -= before; Camera.onPostRender -= after; fixtureActiveCamera = null;
-            Call(runtime, "Shutdown"); Call(proxy, "Dispose");
-        }
+        finally { Camera.onPreCull -= before; Camera.onPostRender -= done; fixtureActiveCamera = null; }
     }
-    static Component NewRuntime()
+    static Quaternion Drawn(Component runtime, Camera camera, Transform part, out Vector3 position)
     {
-        var go = Keep(new GameObject("Toolbox bogie runtime fixture")); go.SetActive(false); var runtime = go.AddComponent(Runtime);
-        var cameraRoot = Keep(new GameObject("Nearby game camera")); var camera = cameraRoot.AddComponent<Camera>(); camera.enabled = true;
-        Set(runtime, "views", new[] { camera }); Set(runtime, "viewCount", 1); testRuntimes.Add(runtime);
-        go.SetActive(true); Call(runtime, "OnDisable"); // Balance any Editor callback before explicit lifecycle assertions.
-        return runtime;
+        fixtureActiveCamera = camera;
+        try { Call(runtime, "BeforeCamera", camera); position = part.position; return part.rotation; }
+        finally { Call(runtime, "Restore"); fixtureActiveCamera = null; }
     }
-    sealed class Throwing : IEnumerator, IDisposable
-    { internal readonly Exception error; internal int moves, disposals; internal Throwing(Exception e) { error = e; } public object Current => null; public bool MoveNext() { moves++; throw error; } public void Reset() { throw new NotSupportedException(); } public void Dispose() { disposals++; } }
-    static void Inject(Component runtime, Fixture f, object proxy, IEnumerator steps)
-    { Set(runtime, "buildingCar", f.car); Set(runtime, "buildingLayout", f.layout); Set(runtime, "buildingProxy", proxy); Set(runtime, "build", steps); Set(runtime, "proxyStage", true); }
-    static void CancellationChecks()
+    static void SafetyChecks()
     {
-        var runtime = NewRuntime(); var f = new Fixture("Partial native cancellation"); var proxy = f.Proxy(); f.Sample(); Call(proxy, "Present", 1.02f, false, true);
-        var replacement = new Throwing((Exception)New(Core("VisualLayoutChangedException"), "controlled source replacement")); Inject(runtime, f, proxy, replacement); float before = Time.unscaledTime;
-        Call(runtime, "AdvanceBuild"); var retries = (IDictionary)Get(runtime, "retryAfter");
-        Check(replacement.disposals == 1 && !f.renderer.forceRenderingOff && Get(runtime, "build") == null, "source replacement disposes iterator and real proxy then restores native rendering");
-        Check((float)retries[f.car] >= before + .249f && (float)retries[f.car] <= Time.unscaledTime + .251f, "expected replacement receives quarter-second retry instead of fifteen seconds");
-        proxy = f.Proxy(); f.Sample(); Call(proxy, "Present", 1.02f, false, true);
-        var error = new Throwing(new InvalidOperationException("controlled genuine mapping error")); Inject(runtime, f, proxy, error); before = Time.unscaledTime; Call(runtime, "AdvanceBuild");
-        Check(error.disposals == 1 && !f.renderer.forceRenderingOff && (float)retries[f.car] >= before + 14.999f, "genuine build failure retains fifteen-second cooldown and restores native renderers");
-        // Destroy a real source while the production build iterator is yielded.
-        var rapid = new Fixture("Rapid source replacements");
-        for (int i = 0; i < 4; i++)
-        {
-            var meshObject = new GameObject("Replacement mesh " + i); meshObject.transform.SetParent(rapid.owner.transform, false); meshObject.AddComponent<MeshFilter>().sharedMesh = rapid.mesh; var source = meshObject.AddComponent<MeshRenderer>();
-            ((IList)Get(rapid.layout, "renderers")).Clear(); ((IList)Get(rapid.layout, "renderers")).Add(source);
-            var partial = New(Core("VisualSmoother"), rapid.layout); var steps = (IEnumerator)Call(partial, "BuildSteps"); steps.MoveNext(); Object.DestroyImmediate(source);
-            Inject(runtime, rapid, partial, steps); Call(runtime, "AdvanceBuild");
-            Check(Get(runtime, "build") == null && !((GameObject)Property(partial, "Container")).activeSelf, "yielded source replacement " + i + " discards partial proxy immediately");
-        }
-        Call(runtime, "Shutdown");
+        var track = Rail(0, 80, false); var car = MakeCar("Guarded car", track, 25); var bogie = car.bogies[0]; var part = car.visuals[0]; var body = (Rigidbody)Get(bogie, "rb");
+        double corner = Corner(track, bogie); Put(bogie, track, corner); Quaternion smooth; Heading(bogie, out smooth);
+        var camera = Keep(new GameObject("Guard camera")).AddComponent<Camera>(); camera.enabled = false; var runtime = NewRuntime(); Layout(runtime, car);
+        var native = part.rotation; Vector3 at;
+        Func<float> change = () => Quaternion.Angle(Drawn(runtime, camera, part, out at), part.rotation);
+        Check(change() > .05f, "a moving bogie at a guide corner is corrected");
+        body.velocity = Vector3.zero; Check(change() == 0, "a stopped bogie is drawn exactly native");
+        body.velocity = bogie.transform.forward * .15f; float half = change(); body.velocity = bogie.transform.forward * 10; Check(half > 0 && half < change(), "correction eases in from rest");
+        Set(bogie, "<HasDerailed>k__BackingField", true); Check(change() == 0, "a derailed bogie is drawn exactly native"); Set(bogie, "<HasDerailed>k__BackingField", false);
+        body.isKinematic = true; Check(change() == 0, "a kinematic bogie is drawn exactly native"); body.isKinematic = false; body.velocity = bogie.transform.forward * 10;
+        bogie.transform.rotation *= Quaternion.Euler(0, 8, 0); Check(change() == 0, "a bogie well off its rail heading is drawn exactly native"); Put(bogie, track, corner);
+        Object.DestroyImmediate(car.visuals[1].gameObject); fixtureActiveCamera = camera;
+        try { Call(runtime, "BeforeCamera", camera); } finally { fixtureActiveCamera = null; }
+        Check(ActiveCount(runtime) == 0 && Quaternion.Angle(part.rotation, native) < .001f && ((IDictionary)Get(runtime, "failedUntil")).Count == 0, "a changed vehicle is dropped for remapping without an error"); Call(runtime, "Restore");
+        Layout(runtime, car); Object.DestroyImmediate(car.root); fixtureActiveCamera = camera;
+        try { Call(runtime, "BeforeCamera", camera); } finally { fixtureActiveCamera = null; }
+        Check(ActiveCount(runtime) == 0, "a deleted vehicle is dropped");
     }
-    static int EventCount(Component component, string eventName, Component runtime)
+    static void FollowerChecks()
     {
-        var field = component.GetType().GetFields(BF).FirstOrDefault(f => typeof(Delegate).IsAssignableFrom(f.FieldType) && f.Name.IndexOf(eventName, StringComparison.OrdinalIgnoreCase) >= 0);
-        if (field == null) throw new MissingFieldException(eventName);
-        var handlers = field.GetValue(component) as Delegate; return handlers == null ? 0 : handlers.GetInvocationList().Count(d => ReferenceEquals(d.Target, runtime));
+        var track = Rail(0, 80, false); var car = MakeCar("Articulated car", track, 25); var bogie = car.bogies[0]; Put(bogie, track, Corner(track, bogie));
+        Quaternion smooth; Heading(bogie, out smooth); var turn = smooth * Quaternion.Inverse(bogie.transform.rotation);
+        car.root.SetActive(false);
+        Func<string, GameObject> beside = name => { var node = Box(name, car.root.transform, Vector3.zero); node.transform.position = bogie.transform.position + bogie.transform.forward * 2; return node; };
+        var source = new ConstraintSource { sourceTransform = bogie.transform, weight = 1 };
+        var held = beside("Parent constrained engine"); var parent = held.AddComponent<ParentConstraint>(); parent.AddSource(source); parent.weight = 1; parent.constraintActive = true;
+        var turned = beside("Rotation constrained gear"); var rotation = turned.AddComponent<RotationConstraint>(); rotation.AddSource(source); rotation.weight = 1; rotation.constraintActive = true;
+        var chained = beside("Second-hand constrained rod"); var chain = chained.AddComponent<RotationConstraint>(); chain.AddSource(new ConstraintSource { sourceTransform = held.transform, weight = 1 }); chain.weight = 1; chain.constraintActive = true;
+        var idle = beside("Inactive constraint"); var off = idle.AddComponent<RotationConstraint>(); off.AddSource(source); off.weight = 1; off.constraintActive = false;
+        var unrelated = beside("Body mesh");
+        // Native coupling gear, including parts moved away from their coupler.
+        var coupler = Box("Coupler", bogie.transform, Vector3.zero); coupler.AddComponent(T("Coupler")); var visual = coupler.AddComponent(T("VisualCouplerInit"));
+        var chainGear = Box("Moved chain", bogie.transform, Vector3.zero); var hoses = Box("Moved hoses", bogie.transform, Vector3.zero); Set(visual, "chain", chainGear.transform); Set(visual, "hoses", hoses.transform);
+        car.root.SetActive(true); ((Rigidbody)Get(bogie, "rb")).velocity = bogie.transform.forward * 10;
+        var camera = Keep(new GameObject("Follower camera")).AddComponent<Camera>(); camera.enabled = false; var runtime = NewRuntime(); var layout = Layout(runtime, car); var parts = Parts(layout);
+        Vector3 at; var start = held.transform.position; var facing = held.transform.rotation;
+        var drawn = Drawn(runtime, camera, held.transform, out at);
+        Check(Quaternion.Angle(drawn, turn * facing) < .02f && Vector3.Distance(at, bogie.transform.position + turn * (start - bogie.transform.position)) < .001f, "a visual held by a parent constraint moves as one with its smoothed bogie");
+        Check(Quaternion.Angle(Drawn(runtime, camera, turned.transform, out at), turn * facing) < .02f && Near(at, start), "a rotation-only constraint turns without shifting");
+        Check(Quaternion.Angle(Drawn(runtime, camera, chained.transform, out at), turn * facing) < .02f, "a constraint on another constrained visual follows too");
+        Check(Quaternion.Angle(Drawn(runtime, camera, idle.transform, out at), facing) < .001f && Quaternion.Angle(Drawn(runtime, camera, unrelated.transform, out at), facing) < .001f, "inactive constraints and body meshes stay native");
+        Check(!parts.Contains(coupler.transform) && !parts.Contains(chainGear.transform) && !parts.Contains(hoses.transform), "couplers, chains and hoses stay native");
+        Check(parent.sourceCount == 1 && parent.weight == 1 && parent.constraintActive && Near(held.transform.position, start), "native constraints are left as they were");
     }
-    static SkinnedMeshRenderer AddSkin(Fixture f, out Transform bone)
+    static void SelectionChecks()
     {
-        var first = new GameObject("Animated native bone"); first.transform.SetParent(f.owner.transform, false); bone = first.transform;
-        var second = new GameObject("Second native bone"); second.transform.SetParent(first.transform, false);
-        var node = new GameObject("Native skinned wheel gear"); node.transform.SetParent(f.owner.transform, false);
-        var mesh = Keep(new Mesh()); mesh.vertices = f.mesh.vertices; mesh.triangles = f.mesh.triangles;
-        mesh.bindposes = new[] { Matrix4x4.identity, Matrix4x4.identity };
-        mesh.boneWeights = Enumerable.Range(0, 3).Select(_ => new BoneWeight { boneIndex0 = 0, weight0 = 1 }).ToArray();
-        mesh.AddBlendShapeFrame("Native gear flex", 100, new Vector3[3], new Vector3[3], new Vector3[3]); mesh.RecalculateBounds();
-        var skin = node.AddComponent<SkinnedMeshRenderer>(); skin.sharedMesh = mesh; skin.bones = new[] { first.transform, second.transform }; skin.rootBone = first.transform;
-        ((IList)Get(f.layout, "renderers")).Add(skin); return skin;
-    }
-    static void SkinChecks()
-    {
-        var f = new Fixture("Native skinned animation"); Transform bone; var skin = AddSkin(f, out bone); var proxy = f.Proxy();
+        var track = Rail(0, 80, false); var root = Keep(new GameObject("Native spawner fixture")); root.SetActive(false); nativeRoots.Add(root);
+        var spawner = root.AddComponent(T("CarSpawner")); ((Behaviour)spawner).enabled = false;
+        var cars = (IList)Activator.CreateInstance(Field(spawner.GetType(), "allCars").FieldType); Set(spawner, "allCars", cars);
+        var single = spawner.GetType().BaseType.GetField("_instance", BF); var previous = single.GetValue(null); single.SetValue(null, spawner);
+        var view = Keep(new GameObject("Selection camera")).AddComponent<Camera>(); view.enabled = false; view.transform.position = Place(20);
+        var runtime = NewRuntime(); fixtureActiveCamera = view;
         try
         {
-            f.Sample(); bone.localRotation = Quaternion.Euler(0, 0, 33); skin.SetBlendShapeWeight(0, 42);
-            Call(proxy, "Present", 1.02f, false, true);
-            var copy = ((Transform)Call(proxy, "CopyOf", skin.transform)).GetComponent<SkinnedMeshRenderer>();
-            Check(copy.sharedMesh == skin.sharedMesh && copy.bones.Length == 2 && copy.bones[0] != bone, "native skinned proxy shares GPU geometry and remaps bones to copied transforms");
-            Check(Quaternion.Angle(copy.bones[0].localRotation, bone.localRotation) < .001f && Mathf.Abs(copy.GetBlendShapeWeight(0) - 42) < .001f, "native bone animation and blend-shape weight survive presentation");
+            var near = new List<Car>(); for (int i = 0; i < 3; i++) near.Add(MakeCar("Near moving " + i, track, 12 + i * 12));
+            var far = MakeCar("Far moving", track, 20); far.root.transform.position = view.transform.position + Vector3.right * 80;
+            foreach (var c in near) cars.Add(c.car); cars.Add(far.car);
+            for (int i = 0; i < 127; i++) { var parked = MakeCar("Parked " + i, track, 20, 1, 2, 0); cars.Add(parked.car); }
+            int most = 0, last = 0; for (int i = 0; i < 40; i++) { Call(runtime, "Update"); most = Math.Max(most, ActiveCount(runtime) - last); last = ActiveCount(runtime); }
+            var mapped = ((IList)Get(runtime, "active")).Cast<object>().Select(l => (Component)Get(l, "car")).ToList();
+            Check(mapped.Count == 3 && near.All(c => mapped.Contains(c.car)), "of 131 vehicles only the three nearby moving ones are smoothed");
+            Check(most == 1, "vehicles are mapped one per frame");
+            var watch = System.Diagnostics.Stopwatch.StartNew(); for (int i = 0; i < 200; i++) { Call(runtime, "Update"); Call(runtime, "BeforeCamera", view); Call(runtime, "AfterCamera", view); }
+            report.AppendLine("MEASURE 131 vehicles, 3 moving nearby: " + (watch.Elapsed.TotalMilliseconds / 200).ToString("F3") + " ms per frame through reflection");
+            near[0].body.velocity = Vector3.zero; near[1].root.transform.position += Vector3.right * 80; Call(runtime, "Update");
+            Check(ActiveCount(runtime) == 1, "stopped and distant vehicles are dropped at once");
+            near[1].root.transform.position -= Vector3.right * 80; near[0].body.velocity = Vector3.forward * 10; for (int i = 0; i < 20; i++) Call(runtime, "Update");
+            Check(ActiveCount(runtime) == 3, "they are picked up again when they qualify");
+            worldLoaded = false; Call(runtime, "Update"); Check(ActiveCount(runtime) == 0, "leaving the world releases every vehicle"); worldLoaded = true;
+            Check(((string)Property(runtime, "Status")).Contains("whole feature"), "status reports the cost of the whole feature");
+            for (int i = 0; i < 20; i++) Call(runtime, "Update"); string path = Path.Combine(output, "coverage.txt"); Set(runtime, "ReportPath", path); Call(runtime, "WriteCoverage");
+            Check(File.Exists(path) && File.ReadAllText(path).Contains("CAR Near moving 0"), "coverage report lists the smoothed vehicles");
         }
-        finally { Call(proxy, "Dispose"); }
-        Check(!skin.forceRenderingOff, "disposing skinned proxy restores original skin renderer");
-        var changed = new Fixture("Yielded native skin replacement"); Transform originalBone; var staleSkin = AddSkin(changed, out originalBone);
-        var partial = New(Core("VisualSmoother"), changed.layout); var steps = (IEnumerator)Call(partial, "BuildSteps");
-        steps.MoveNext(); steps.MoveNext(); steps.MoveNext(); // Yielded while constructing the first skin bone.
-        var replacement = new GameObject("Replacement native bone"); replacement.transform.SetParent(changed.owner.transform, false);
-        staleSkin.bones = new[] { replacement.transform, originalBone }; var runtime = NewRuntime(); Inject(runtime, changed, partial, steps);
-        for (int i = 0; i < 4 && Get(runtime, "build") != null; i++) Call(runtime, "AdvanceBuild");
-        Check(Get(runtime, "build") == null && !changed.renderer.forceRenderingOff && !staleSkin.forceRenderingOff && !((GameObject)Property(partial, "Container")).activeSelf, "skeleton changed between yielded bone steps cancels copies with both native renderers available");
-        Check((float)((IDictionary)Get(runtime, "retryAfter"))[changed.car] <= Time.unscaledTime + .251f, "yielded skeleton replacement uses short layout retry");
-        Call(runtime, "Shutdown");
+        finally { worldLoaded = true; fixtureActiveCamera = null; single.SetValue(null, previous); }
     }
-    static void RuntimeChecks()
+    static void CallbackChecks()
     {
-        var runtime = NewRuntime(); int before = CameraCallbacks(); Call(runtime, "OnEnable");
-        Check(CameraCallbacks() == before + 1, "runtime subscribes actual native camera callback");
-        var spawnerRoot = Keep(new GameObject("Native spawner fixture")); spawnerRoot.SetActive(false); nativeRoots.Add(spawnerRoot); var spawner = spawnerRoot.AddComponent(T("CarSpawner")); ((Behaviour)spawner).enabled = false;
-        Call(runtime, "AttachSpawner", spawner);
-        Check(EventCount(spawner, "CarSpawned", runtime) == 1 && EventCount(spawner, "CarAboutToBeDeleted", runtime) == 1, "runtime subscribes both actual native car-spawner events once");
-        Call(runtime, "AttachSpawner", spawner); Check(EventCount(spawner, "CarSpawned", runtime) == 1, "reattaching same world does not duplicate callbacks");
-        var f = new Fixture("World cleanup car"); var proxy = f.Proxy(); f.Sample(); Call(proxy, "Present", 1.02f, false, true); var pending = new Throwing(new Exception("must not advance")); Inject(runtime, f, proxy, pending);
-        Call(runtime, "OnDelete", f.car);
-        Check(pending.moves == 0 && pending.disposals == 1 && !f.renderer.forceRenderingOff, "native despawn callback cancels outstanding work and restores presented renderer");
-        ((Behaviour)runtime).enabled = false;
-        Check(CameraCallbacks() == before && EventCount(spawner, "CarSpawned", runtime) == 0 && EventCount(spawner, "CarAboutToBeDeleted", runtime) == 0, "OnDisable removes native camera and spawner callbacks synchronously");
-        Call(runtime, "OnDestroy"); Check(CameraCallbacks() == before, "OnDestroy cleanup is safe after OnDisable");
-        ((Behaviour)runtime).enabled = true; Call(runtime, "AttachSpawner", spawner); Call(runtime, "ResetWorld");
-        Check(Get(runtime, "spawner") == null && EventCount(spawner, "CarSpawned", runtime) == 0, "world exit releases old registry subscriptions");
-        Call(runtime, "AttachSpawner", spawner); Check(EventCount(spawner, "CarSpawned", runtime) == 1, "world reentry can attach registry after previous cleanup");
-        Call(runtime, "Shutdown"); Check(CameraCallbacks() == before && EventCount(spawner, "CarSpawned", runtime) == 0, "explicit shutdown independently guarantees callback cleanup");
-        Object.DestroyImmediate(runtime.gameObject); Check(CameraCallbacks() == before && EventCount(spawner, "CarSpawned", runtime) == 0, "actual native OnDestroy leaves no camera or registry callback after shutdown");
+        int pre = CameraCallbacks(), post = PostCameraCallbacks(); var runtime = NewRuntime();
+        Check(CameraCallbacks() == pre + 1 && PostCameraCallbacks() == post + 1, "runtime subscribes to both camera callbacks once");
+        ((Behaviour)runtime).enabled = false; Check(CameraCallbacks() == pre && PostCameraCallbacks() == post, "disabling removes both camera callbacks");
+        ((Behaviour)runtime).enabled = true; Check(CameraCallbacks() == pre + 1 && PostCameraCallbacks() == post + 1, "enabling again subscribes once");
+        Object.DestroyImmediate(runtime.gameObject); Check(CameraCallbacks() == pre && PostCameraCallbacks() == post, "destroying the runtime leaves no camera callback");
     }
-    static void ParityChecks()
-    {
-        if (standalone == null) { Check(false, "retained standalone DLL required for independent constant and filter parity"); return; }
-        var oldHistory = standalone.GetType("DVLocoBogieVisuals.PoseHistory", true); var now = New(Core("PoseHistory")); var old = New(oldHistory);
-        bool constants = true;
-        foreach (var types in new[] { new[] { oldHistory, Core("PoseHistory") }, new[] { standalone.GetType("DVLocoBogieVisuals.VisualRuntime", true), Runtime } })
-            foreach (var field in types[0].GetFields(BF).Where(field => field.IsLiteral))
-                constants &= Equals(field.GetRawConstantValue(), Field(types[1], field.Name).GetRawConstantValue());
-        Check(constants, "all standalone filter, displacement, distance and maintenance budget constants are unchanged");
-        bool same = true;
-        for (int i = 0; i < 12; i++)
-        {
-            var position = new Vector3(i == 9 ? 10 : i * .005f, 0, 0); var rotation = Quaternion.Euler(0, i * .3f, 0);
-            Call(now, "Sample", position, rotation, 1 + i * .02f, .02f); Call(old, "Sample", position, rotation, 1 + i * .02f, .02f);
-            object[] a = { 1.01f + i * .02f, false, Vector3.zero, Quaternion.identity }, b = { 1.01f + i * .02f, false, Vector3.zero, Quaternion.identity };
-            Call(now, "Evaluate", a); Call(old, "Evaluate", b); same &= Near((Vector3)a[2], (Vector3)b[2]) && Quaternion.Angle((Quaternion)a[3], (Quaternion)b[3]) < .001f;
-        }
-        Check(same && (int)Property(now, "Resets") == (int)Property(old, "Resets"), "exact compiled standalone and Toolbox filters agree across motion and teleport reset");
-    }
+    static bool worldLoaded = true;
+    static bool FixtureWorldLoaded(ref bool __result) { __result = worldLoaded; return false; }
+    static Component NewRuntime()
+    { var go = Keep(new GameObject("Toolbox bogie runtime fixture")); var runtime = go.AddComponent(Runtime); testRuntimes.Add(runtime); return runtime; }
     static void ParentChecks()
     {
         var path = Path.Combine(output, "parent-entry"); Directory.CreateDirectory(path);
@@ -601,111 +502,5 @@ public static class NativeBogieChecks
             Set(settings, "BogieVisualSmoothing", true); Call(main, "ApplySettings"); Check(Active(module), "bogie option can be restored without reloading parent");
         }
         finally { ((Delegate)Get(entry, "OnUnload")).DynamicInvoke(entry); }
-    }
-    sealed class ComparisonResult
-    {
-        internal readonly List<Vector3> positions = new List<Vector3>();
-        internal readonly List<Quaternion> rotations = new List<Quaternion>();
-        internal readonly List<Vector3> limits = new List<Vector3>();
-        internal readonly List<Quaternion> limitRotations = new List<Quaternion>();
-        internal int yields, nodes, meshes;
-        internal double buildMs, presentMs;
-        internal bool restored, replaced, nativeUntouched = true;
-    }
-    static Type VisualType(Assembly assembly, string name) => assembly.GetType((assembly == toolbox ? "DadsToolbox.BogieVisuals." : "DVLocoBogieVisuals.") + name, true);
-    static ComparisonResult CompareVisual(Assembly assembly, Fixture f, Transform[] owners, Component[] bogies, bool[] constrained, Renderer[] renderers)
-    {
-        var result = new ComparisonResult();
-        foreach (var owner in owners) { owner.localPosition = Vector3.zero; owner.localRotation = Quaternion.identity; }
-        f.renderer.transform.localPosition = Vector3.zero; f.renderer.transform.localRotation = Quaternion.identity;
-        var layout = New(VisualType(assembly, "VisualLayout+Layout")); Set(layout, "car", f.car);
-        var bindings = new object[owners.Length];
-        for (int i = 0; i < owners.Length; i++)
-        {
-            bindings[i] = New(VisualType(assembly, "VisualBinding"), owners[i], owners[i], false, bogies[i]);
-            Set(bindings[i], "ReferenceFrame", f.root.transform); Set(bindings[i], "Available", true); Set(bindings[i], "PresentationSample", constrained[i]);
-            ((IList)Get(layout, "bindings")).Add(bindings[i]);
-        }
-        foreach (var renderer in renderers) ((IList)Get(layout, "renderers")).Add(renderer);
-        var watch = System.Diagnostics.Stopwatch.StartNew(); var proxy = New(VisualType(assembly, "VisualSmoother"), layout);
-        var build = (IEnumerator)Call(proxy, "BuildSteps");
-        while (build.MoveNext()) result.yields++; (build as IDisposable)?.Dispose();
-        watch.Stop(); result.buildMs = watch.Elapsed.TotalMilliseconds;
-        result.nodes = (int)Property(proxy, "NodeCount"); result.meshes = (int)Property(proxy, "MeshCount");
-        var present = proxy.GetType().GetMethod("Present", BF); object[] presentArgs = { 0f, false, true };
-        try
-        {
-            for (int frame = -20; frame < 120; frame++)
-            {
-                int tick = frame + 20; float time = 1f + tick * .02f;
-                for (int i = 0; i < owners.Length; i++)
-                {
-                    owners[i].localPosition = new Vector3(.016f * Mathf.Sin(tick * .13f + i), .002f * Mathf.Cos(tick * .17f), i * .3f);
-                    owners[i].localRotation = Quaternion.Euler(0, 2f * Mathf.Sin(tick * .09f + i), .1f * Mathf.Cos(tick * .07f));
-                    if (!constrained[i])
-                        Call(Get(bindings[i], "History"), "Sample", f.root.transform.InverseTransformPoint(owners[i].position), Quaternion.Inverse(f.root.transform.rotation) * owners[i].rotation, time, .02f);
-                }
-                f.renderer.transform.localRotation = Quaternion.Euler(tick * 13f, 0, 0);
-                f.renderer.transform.localPosition = new Vector3(0, .003f * Mathf.Sin(tick * .2f), 0);
-                var nativePositions = owners.Select(owner => owner.position).ToArray(); var nativeRotations = owners.Select(owner => owner.rotation).ToArray();
-                presentArgs[0] = time + .01f;
-                watch.Restart(); present.Invoke(proxy, presentArgs); watch.Stop();
-                if (frame < 0) continue;
-                result.presentMs += watch.Elapsed.TotalMilliseconds;
-                for (int i = 0; i < owners.Length; i++)
-                {
-                    var copy = (Transform)Call(proxy, "CopyOf", owners[i]); result.positions.Add(copy.position); result.rotations.Add(copy.rotation);
-                    result.nativeUntouched &= Near(owners[i].position, nativePositions[i]) && Quaternion.Angle(owners[i].rotation, nativeRotations[i]) < .001f;
-                }
-                var wheel = (Transform)Call(proxy, "CopyOf", f.renderer.transform); result.positions.Add(wheel.localPosition); result.rotations.Add(wheel.localRotation);
-            }
-            foreach (var binding in bindings)
-            {
-                var owner = (Transform)Get(binding, "SourceRoot"); object[] limit = { owner.position + Vector3.right * .2f, owner.rotation * Quaternion.Euler(0, 25, 0) };
-                Call(binding, "LimitPresentation", limit); result.limits.Add((Vector3)limit[0]); result.limitRotations.Add((Quaternion)limit[1]);
-            }
-            // A genuine source component replacement, after successful proxy
-            // presentation, must be classified the same by both compiled cores.
-            Object.DestroyImmediate(f.renderer.GetComponent<MeshFilter>());
-            try { Call(proxy, "Present", 5f, false, true); }
-            catch (Exception ex) { result.replaced = ex.GetType().Name == "VisualLayoutChangedException"; }
-        }
-        finally
-        {
-            Call(proxy, "Dispose"); result.restored = renderers.All(renderer => renderer && !renderer.forceRenderingOff);
-            var filter = f.renderer.GetComponent<MeshFilter>(); if (!filter) filter = f.renderer.gameObject.AddComponent<MeshFilter>(); filter.sharedMesh = f.mesh;
-        }
-        return result;
-    }
-    static void VisualComparisonChecks()
-    {
-        if (standalone == null) { Check(false, "standalone baseline required for full visual comparison"); return; }
-        for (int pattern = 0; pattern < 3; pattern++)
-        {
-            string label = new[] { "single vanilla-like bogie", "separate constrained CCL-like visual", "long articulated multiple-owner visual" }[pattern];
-            var f = new Fixture(label); var owners = new List<Transform> { f.owner.transform }; var bogies = new List<Component> { f.bogie }; var constrained = new List<bool> { false }; var renderers = new List<Renderer> { f.renderer };
-            if (pattern == 2)
-            {
-                f.mesh.bounds = new Bounds(Vector3.zero, new Vector3(18, 2, 2));
-                var second = new GameObject("Second articulated native bogie"); second.SetActive(false); second.transform.SetParent(f.root.transform, false);
-                var body = second.AddComponent<Rigidbody>(); var bogie = second.AddComponent(T("Bogie")); ((Behaviour)bogie).enabled = false; Set(bogie, "rb", body); second.SetActive(true);
-                owners.Add(second.transform); bogies.Add(bogie); constrained.Add(false);
-                var meshObject = new GameObject("Long secondary native mesh"); meshObject.transform.SetParent(second.transform, false); meshObject.AddComponent<MeshFilter>().sharedMesh = f.mesh; renderers.Add(meshObject.AddComponent<MeshRenderer>());
-            }
-            if (pattern > 0)
-            {
-                var visual = new GameObject("Native final constraint output"); visual.transform.SetParent(pattern == 2 ? f.owner.transform : f.root.transform, false);
-                var constraint = visual.AddComponent<ParentConstraint>(); constraint.AddSource(new ConstraintSource { sourceTransform = owners[owners.Count - 1], weight = 1 }); constraint.weight = 1; constraint.constraintActive = true;
-                owners.Add(visual.transform); bogies.Add(bogies[bogies.Count - 1]); constrained.Add(true);
-                var meshObject = new GameObject("Native constrained gear mesh"); meshObject.transform.SetParent(visual.transform, false); meshObject.AddComponent<MeshFilter>().sharedMesh = f.mesh; renderers.Add(meshObject.AddComponent<MeshRenderer>());
-            }
-            var baseline = CompareVisual(standalone, f, owners.ToArray(), bogies.ToArray(), constrained.ToArray(), renderers.ToArray());
-            var integrated = CompareVisual(toolbox, f, owners.ToArray(), bogies.ToArray(), constrained.ToArray(), renderers.ToArray());
-            bool poseParity = baseline.positions.Count == integrated.positions.Count && baseline.positions.Zip(integrated.positions, Near).All(same => same) && baseline.rotations.Zip(integrated.rotations, (a, b) => Quaternion.Angle(a, b) < .001f).All(same => same);
-            Check(poseParity && baseline.nativeUntouched && integrated.nativeUntouched && baseline.yields == integrated.yields && baseline.nodes == integrated.nodes && baseline.meshes == integrated.meshes, label + ": standalone and integrated proxy motion, wheel animation, native ownership and build work agree");
-            Check(baseline.replaced && integrated.replaced && baseline.restored && integrated.restored, label + ": native component replacement and original renderer restoration agree");
-            Check(baseline.limits.Zip(integrated.limits, Near).All(same => same) && baseline.limitRotations.Zip(integrated.limitRotations, (a, b) => Quaternion.Angle(a, b) < .001f).All(same => same), label + ": bounds-aware position and rotation caps agree with standalone");
-            report.AppendLine("MEASURE " + label + ": standalone/integrated build=" + baseline.buildMs.ToString("F3") + "/" + integrated.buildMs.ToString("F3") + "ms; 120 Present calls after20warmup=" + baseline.presentMs.ToString("F3") + "/" + integrated.presentMs.ToString("F3") + "ms; yields=" + baseline.yields + "/" + integrated.yields + "; nodes=" + baseline.nodes + "/" + integrated.nodes + "; meshes=" + baseline.meshes + "/" + integrated.meshes + ". Synthetic host cost includes reflective dispatch; no live FPS or acceptance claim.");
-        }
     }
 }

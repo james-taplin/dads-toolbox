@@ -278,6 +278,7 @@ public static class NativeSkinDamageChecks
             Check(Install(fix, sm) && PrefixCount(Owner) == 1, "re-enable installs exactly one prefix");
             Repair(f); Explode(f); callback.Invoke(null, new object[] { f.car });
             Check(f.renderer.sharedMaterial == f.scorch, "re-enable restores scorch protection");
+            LoadedPartChecks();
         }
         catch (Exception e) { failures++; Report.AppendLine("EXCEPTION " + e); }
         finally
@@ -287,10 +288,156 @@ public static class NativeSkinDamageChecks
             foreach (var obj in Objects.AsEnumerable().Reverse()) if (obj) Object.DestroyImmediate(obj);
             AppDomain.CurrentDomain.AssemblyResolve -= resolver;
             Report.AppendLine("Checks: " + checks + "; failures: " + failures);
-            Report.AppendLine("Scope: installed native material handler, installed Skin Manager callback and compiled Toolbox Harmony prefix in isolated Unity Editor objects. Generic CCL substitution/material references; inactive TrainCar owners. No full game bootstrap, saves, streaming, physical explosion, repair UI, or locomotive-specific asset acceptance is claimed.");
+            Report.AppendLine("Scope: installed native material handler, installed Skin Manager callback and compiled Toolbox Harmony prefixes in isolated Unity Editor objects, including loaded cab/door/control repaints through the native InitializeObjectPaint and ReapplyThemes. Generic CCL substitution/material references; inactive TrainCar owners. No full game bootstrap, saves, streaming, physical explosion, repair UI, or locomotive-specific asset acceptance is claimed.");
             File.WriteAllText(Path.Combine(output, "native-fixture-checks.txt"), Report.ToString());
             EditorApplication.Exit(failures == 0 ? 0 : 1);
         }
+    }
+
+    // Loaded cabs, doors and outside controls -----------------------------------
+    const string PartOwner = "jimtaplin.derailvalley.toolbox.loadedpartrepaint";
+    static readonly string[] PartFields = { "loadedInterior", "loadedExternalInteractables", "loadedDummyExternalInteractables" };
+
+    sealed class PartFixture { public GameObject root; public MeshRenderer outside, inside; }
+
+    static MeshRenderer Surface(GameObject parent, string name, params Material[] materials)
+    {
+        var leaf = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        leaf.name = name; leaf.transform.SetParent(parent.transform, false);
+        var renderer = leaf.GetComponent<MeshRenderer>(); renderer.sharedMaterials = materials;
+        return renderer;
+    }
+
+    static Component Painter(GameObject root, string area, Material original, MeshRenderer renderer, int index, object theme)
+    {
+        var type = T("DV.Customization.Paint.TrainCarPaint");
+        var setType = type.GetNestedType("MaterialSet", BF); var refType = type.GetNestedType("RendererMaterialReplacement", BF);
+        var set = Activator.CreateInstance(setType); Set(set, "originalMaterial", original);
+        var refs = Array.CreateInstance(refType, 1); refs.SetValue(Activator.CreateInstance(refType, new object[] { renderer, index }), 0);
+        Set(set, "renderers", refs);
+        var sets = Array.CreateInstance(setType, 1); sets.SetValue(set, 0);
+        var painter = root.AddComponent(type);
+        Set(painter, "sets", sets); Set(painter, "currentTheme", theme);
+        Set(painter, "targetArea", Enum.Parse(type.GetNestedType("Target", BF), area));
+        return painter;
+    }
+
+    static ScriptableObject Paint(string name, Material outside, Material newOutside, Material inside, Material newInside)
+    {
+        var theme = Theme(name, outside, newOutside); theme.name = name;
+        var substitution = Activator.CreateInstance(T("DV.Customization.Paint.PaintTheme").GetNestedType("Substitution", BF));
+        Set(substitution, "original", inside); Set(substitution, "substitute", newInside);
+        ((IList)Get(theme, "CCLSubstitutions")).Add(substitution);
+        return theme;
+    }
+
+    // The game's own load step, Skin Manager's callback after it, and then the
+    // end of that frame, when Skin Manager's Destroy of the painters lands.
+    static PartFixture LoadPart(Component car, string field, Material outside, Material inside, Material trim, object theme)
+    {
+        var part = new PartFixture { root = Keep(new GameObject("Loaded part " + field)) };
+        part.root.SetActive(false);
+        part.outside = Surface(part.root, "Door", trim, outside); part.inside = Surface(part.root, "Cab lining", inside);
+        var painters = new[] { Painter(part.root, "Exterior", outside, part.outside, 1, theme), Painter(part.root, "Interior", inside, part.inside, 0, theme) };
+        Set(car, "<" + field + ">k__BackingField", part.root);
+        car.GetType().GetMethod("InitializeObjectPaint", BF).Invoke(car, new object[] { part.root, null, null });
+        callback.Invoke(null, new object[] { car });
+        foreach (var painter in painters) Object.DestroyImmediate(painter);
+        return part;
+    }
+
+    static void LoadedPartChecks()
+    {
+        Uninstall(fix); // Only the new correction is under test until stated.
+        var shader = Shader.Find("Unlit/Color");
+        Func<string, Color, Material> make = (name, color) => Keep(new Material(shader) { name = name, color = color });
+        Material outside = make("Fixture_engine", Color.blue), inside = make("Fixture_cab", Color.cyan), trim = make("Brass", Color.yellow),
+            primerOut = make("Sandblasted_engine", Color.gray), primerIn = make("Sandblasted_cab", Color.white),
+            redOut = make("Fixture_engine", Color.red), scorch = make("Part scorch", Color.black);
+        var primer = Paint("Primer fixture", outside, primerOut, inside, primerIn);
+        var red = Paint("Red fixture", outside, redOut, inside, null);
+        var plain = Keep(ScriptableObject.CreateInstance(sm.GetType("SkinManagerMod.CustomPaintTheme", true))); plain.name = "Plain fixture";
+
+        var f = Create("ToolboxFixture_Parts", Color.blue);
+        var cab = Surface(f.car.gameObject, "Body cab", inside);
+        f.renderer.sharedMaterial = outside; Object.DestroyImmediate(f.paint);
+        var ext = f.paint = Painter(f.car.gameObject, "Exterior", outside, f.renderer, 0, plain);
+        var inn = Painter(f.car.gameObject, "Interior", inside, cab, 0, plain);
+        Set(f.car, "<PaintExterior>k__BackingField", ext); Set(f.car, "<PaintInterior>k__BackingField", inn);
+
+        var load = f.car.GetType().GetMethod("InitializeObjectPaint", BF);
+        var type = toolbox.GetType("DadsToolbox.LoadedPartRepaintFix", false);
+        object repaint = type == null ? null : Activator.CreateInstance(type);
+        Check(repaint != null && !Install(repaint, null) && !Install(repaint, native), "parts: missing or incompatible Skin Manager stays inactive");
+        Check(repaint != null && Install(repaint, sm) && Install(repaint, sm) && PrefixCount(PartOwner) == 1, "parts: correction installs once");
+        if (repaint != null)
+        {
+            var second = Activator.CreateInstance(type);
+            Check(!Install(second, sm), "parts: second copy rejects duplicate owner"); Uninstall(second);
+            Check(PrefixCount(PartOwner) == 1, "parts: discarding the rejected copy keeps the active one");
+        }
+        Action<object, object> paint = (o, i) => { Set(ext, "currentTheme", o); Set(inn, "currentTheme", i); reapply.Invoke(null, new object[] { f.car }); };
+        var info = new List<string>();
+        if (repaint != null) type.GetField("report", BF).SetValue(null, (Action<string>)(x => info.Add(x)));
+
+        var parts = PartFields.ToDictionary(x => x, x => LoadPart(f.car, x, outside, inside, trim, plain));
+        Action<string, Material, Material> expect = (label, o, i) => {
+            Check(f.renderer.sharedMaterial == o && cab.sharedMaterial == i, "parts: body is " + label);
+            foreach (var p in parts)
+            {
+                Check(p.Value.outside.sharedMaterials[1] == o, "parts: " + p.Key + " outside is " + label);
+                Check(p.Value.inside.sharedMaterial == i, "parts: " + p.Key + " inside is " + label);
+                Check(p.Value.outside.sharedMaterials[0] == trim, "parts: " + p.Key + " unlisted material is left alone (" + label + ")");
+            }
+        };
+        expect("standard when loaded", outside, inside);
+        paint(primer, primer); expect("primer after standard", primerOut, primerIn);
+        paint(plain, plain); expect("standard after primer", outside, inside);
+        paint(red, red); expect("red, with the cab's empty substitute falling back", redOut, inside);
+        paint(primer, primer); expect("primer after red", primerOut, primerIn);
+        paint(plain, primer); expect("standard outside with primer inside", outside, primerIn);
+        paint(primer, plain); expect("primer outside with standard inside", primerOut, inside);
+
+        var other = Create("ToolboxFixture_PartsNeighbour", Color.green);
+        callback.Invoke(null, new object[] { other.car });
+        Check(other.renderer.sharedMaterial == other.skin, "parts: a vehicle without loaded parts still repaints");
+        expect("unchanged by another vehicle", primerOut, inside);
+
+        // Scorched parts, with the separate scorch protection off and then on.
+        foreach (bool guarded in new[] { false, true })
+        {
+            if (guarded) Install(fix, sm);
+            foreach (var p in parts.Values) { p.outside.sharedMaterials = new[] { trim, scorch }; p.inside.sharedMaterial = scorch; }
+            Set(f.car, "isExploded", true); paint(plain, plain); paint(primer, primer);
+            Check(parts.Values.All(p => p.outside.sharedMaterials[1] == scorch && p.inside.sharedMaterial == scorch),
+                "parts: scorched parts survive repaints, scorch protection " + (guarded ? "on" : "off"));
+            Set(f.car, "isExploded", false); paint(primer, primer);
+            Check(parts.Values.All(p => p.outside.sharedMaterials[1] == primerOut && p.inside.sharedMaterial == primerIn),
+                "parts: repaired vehicle repaints its parts, scorch protection " + (guarded ? "on" : "off"));
+        }
+        Uninstall(fix);
+
+        // Parts can be stripped or altered by the game after loading.
+        Object.DestroyImmediate(parts["loadedDummyExternalInteractables"].inside);
+        parts["loadedDummyExternalInteractables"].outside.sharedMaterials = new[] { trim };
+        paint(plain, plain);
+        Check(info.Count == 0 && parts["loadedInterior"].outside.sharedMaterials[1] == outside && parts["loadedExternalInteractables"].inside.sharedMaterial == inside,
+            "parts: missing surfaces are skipped and the others still repaint");
+        if (repaint == null) return;
+
+        var kept = (IDictionary)type.GetField("Kept", BF).GetValue(null);
+        Check(kept.Count == 3, "parts: one list per loaded part");
+        foreach (var p in parts.Values) Object.DestroyImmediate(p.root);
+        load.Invoke(f.car, new object[] { f.car.gameObject, null, null });
+        Check(!kept.Contains(f.car.gameObject), "parts: the body keeps its own painters and is not listed");
+        var again = LoadPart(f.car, "loadedInterior", outside, inside, trim, plain);
+        Check(kept.Count == 1 && kept.Contains(again.root), "parts: lists of unloaded parts are dropped");
+
+        Uninstall(repaint);
+        paint(primer, primer);
+        Check(f.renderer.sharedMaterial == primerOut && again.outside.sharedMaterials[1] == outside && kept.Count == 0, "parts: switched off, Skin Manager behaves as before");
+        Check(PrefixCount(PartOwner) == 0 && HasOwner(OtherOwner), "parts: switching off removes only its own hooks");
+        Check(info.Count == 0, "parts: no fault was reported");
     }
 
     static void RenderSamples(Material unpatched, Material patched, Material repaired)

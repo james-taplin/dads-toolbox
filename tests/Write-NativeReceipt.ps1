@@ -37,7 +37,7 @@ if ($Kind -eq 'SignClearance') {
         (Join-Path $PSScriptRoot 'UnityFixture\Assets\FixtureRuntime\DadsToolbox.NativeFixture.asmdef'),
         (Join-Path $PSScriptRoot 'Run-NativeSkinDamageFixture.ps1'),
         (Join-Path $GamePath 'DerailValley_Data\Managed\DV.ThingTypes.dll'))
-    $taskScope = 'Installed native material handler and Skin Manager callback with the compiled Toolbox Harmony prefix in isolated Unity objects. Manually constructed explosion flag/callback transitions; no physical explosion, streaming or SaveManager.'
+    $taskScope = 'Installed native material handler and Skin Manager callback with the compiled Toolbox Harmony prefix in isolated Unity objects. Includes repaints of loaded cab, door and control parts after their painters are gone. Manually constructed explosion flag/callback transitions; no physical explosion, streaming or SaveManager.'
 }
 [ordered]@{
     date = '2026-10-29'; unity = $taskUnity; checks = $taskChecks; failures = 0

@@ -1,3 +1,8 @@
+> **Superseded on 24 December 2026.** Bogie smoothing no longer makes mesh copies or
+> hides native renderers, so the presenter described below no longer exists. See
+> [the current checks](../tests/bogies/README.md). Kept as the record of the
+> December 10 investigation.
+
 # Bogie visibility repair — 10 December 2026
 
 Local candidate: 1.0.0-rc.5. Not installed, pushed or published. The public rc.4

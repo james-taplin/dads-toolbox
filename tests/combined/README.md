@@ -4,7 +4,7 @@ Run `tests/combined/Run.ps1` after building the final combined DLL. The fixture
 loads that exact DLL with the installed Unity Mod Manager and Harmony under
 .NET Framework. It does not compile a substitute parent.
 
-It checks all 512 combinations of the nine persisted internal switches using
+It checks all 2048 combinations of the eleven persisted internal switches using
 native UMM XML serialization, older parent settings, nested sound preferences,
 the single parent callback and dependency subscription, off/disabled lifecycle,
 default-selected cold dependency absence/inactivity, owned patch absence, and
@@ -20,7 +20,7 @@ Features are off or blocked by deliberately absent/inactive dependencies during
 CLR-only parent activation. Bogie smoothing and Chuff Fix support vanilla stock and are explicitly
 off here; their active lifecycles run in separate native suites. Audio activation needs real Unity APIs; each module's active behavior is covered separately at its
 documented evidence level. These XML combinations are exhaustive preference
-roundtrips, not 512 gameplay scenarios.
+roundtrips, not 2048 gameplay scenarios.
 
 `evidence/combined/receipt.json` identifies the exact DLL, runner, source,
 references and verdict hashes. `WriteValidation.ps1` requires this receipt as

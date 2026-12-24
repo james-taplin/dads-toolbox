@@ -19,13 +19,13 @@ public static class CombinedChecks
     static int controlConfigureCalls;
     static void CountControlConfigure() { controlConfigureCalls++; }
     static readonly List<string> report = new List<string>();
-    static readonly string[] Flags = { "SkinDamageFix", "SkinRegistrationFix", "DoubleTrackSignClearance", "HudGuard", "CclControlFix", "LocoSoundPitch", "SmokeFix", "BogieVisualSmoothing", "ChuffFix", "PreventAutomaticPrimer" };
-    static readonly string[] ModuleFields = { "skinDamage", "skinRegistration", "signs", "hud", "controls", "sound", "smoke", "bogies", "chuffs", "automaticPrimer" };
+    static readonly string[] Flags = { "SkinDamageFix", "SkinRegistrationFix", "DoubleTrackSignClearance", "HudGuard", "CclControlFix", "LocoSoundPitch", "SmokeFix", "BogieVisualSmoothing", "ChuffFix", "PreventAutomaticPrimer", "LoadedPartRepaintFix" };
+    static readonly string[] ModuleFields = { "skinDamage", "skinRegistration", "signs", "hud", "controls", "sound", "smoke", "bogies", "chuffs", "automaticPrimer", "partRepaint" };
     static readonly string[] Owners = {
         "jimtaplin.derailvalley.toolbox.skindamage", "jimtaplin.derailvalley.toolbox.skinregistration",
         "jimtaplin.derailvalley.toolbox.hudguard",
         "jimtaplin.derailvalley.toolbox.cclcontrols", "jimtaplin.derailvalley.toolbox.locosoundpitch",
-        "jimtaplin.derailvalley.toolbox.smoke", "jimtaplin.derailvalley.toolbox.chufffix", AutomaticPrimerFix.HarmonyId };
+        "jimtaplin.derailvalley.toolbox.smoke", "jimtaplin.derailvalley.toolbox.chufffix", AutomaticPrimerFix.HarmonyId, LoadedPartRepaintFix.HarmonyId };
     static readonly Dictionary<string, int> CleanupCalls = new Dictionary<string, int>();
     const BindingFlags BF = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
     public static int Main(string[] args)
@@ -236,7 +236,7 @@ public static class CombinedChecks
             fixture.Patch(typeof(DadsToolbox.Main).GetMethod("Cleanup", BF), prefix: new HarmonyMethod(typeof(CombinedChecks).GetMethod("ObserveCleanup", BF)));
             bool result = parent.OnToggle(parent, false);
             Check(!result, "parent propagates a failed first-module cleanup result");
-            var cleanupNames = new[] { "HUD Guard", "CCL Control Fix", "Loco Sound Pitch", "CCL Smoke Fix", "Skin damage", "Skin registration", "DoubleTrack signs", "Bogie Visual Smoothing", "Chuff Fix", "Prevent automatic primer" };
+            var cleanupNames = new[] { "HUD Guard", "CCL Control Fix", "Loco Sound Pitch", "CCL Smoke Fix", "Skin damage", "Skin registration", "DoubleTrack signs", "Bogie Visual Smoothing", "Chuff Fix", "Prevent automatic primer", "Loaded part repaint" };
             Check(cleanupNames.All(f => CleanupCalls.ContainsKey(f) && CleanupCalls[f] == 1), "failed HUD cleanup still attempts every other module cleanup exactly once");
             Check(!(bool)ParentField("enabled") && ToolboxPatchCount() == 0, "failed disable remains internally suspended instead of silently resuming work");
             Check(Flags.All(f => !GetFlag(ParentField("settings"), f)), "cleanup failure preserves every saved preference");

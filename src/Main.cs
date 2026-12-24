@@ -18,6 +18,7 @@ namespace DadsToolbox
         public bool SmokeFix = true;
         public bool SkinDamageFix = true;
         public bool SkinRegistrationFix = true;
+        public bool LoadedPartRepaintFix = true;
         public bool PreventAutomaticPrimer = true;
         public bool DoubleTrackSignClearance = true;
         public bool BogieVisualSmoothing = true;
@@ -40,6 +41,7 @@ namespace DadsToolbox
         private static ToolboxSettings settings;
         private static SkinDamageFix skinDamage;
         private static SkinRegistrationFix skinRegistration;
+        private static LoadedPartRepaintFix partRepaint;
         private static AutomaticPrimerFix automaticPrimer;
         private static DoubleTrackSigns signs;
         private static HudGuardModule hud;
@@ -49,7 +51,7 @@ namespace DadsToolbox
         private static BogieVisualModule bogies;
         private static ChuffFixModule chuffs;
         private static bool enabled, loaded, finalShutdownStarted;
-        private static string status, registrationStatus, smokeStatus;
+        private static string status, registrationStatus, repaintStatus, smokeStatus;
         private static readonly Dictionary<string, string> faults = new Dictionary<string, string>();
 
         public static bool Load(UnityModManager.ModEntry modEntry)
@@ -62,6 +64,7 @@ namespace DadsToolbox
             faults.Clear();
             skinDamage = new SkinDamageFix();
             skinRegistration = new SkinRegistrationFix();
+            partRepaint = new LoadedPartRepaintFix();
             automaticPrimer = new AutomaticPrimerFix();
             signs = new DoubleTrackSigns(settings.SignClearance, text => Log("DoubleTrack signs", text));
             hud = new HudGuardModule(text => Log("HUD Guard", text));
@@ -89,6 +92,7 @@ namespace DadsToolbox
             Run("CCL Smoke Fix", ApplySmokeSettings);
             Run("Skin damage", ApplySkinSettings);
             Run("Skin registration", ApplyRegistrationSettings);
+            Run("Loaded part repaint", ApplyPartRepaintSettings);
             Run("Prevent automatic primer", ApplyAutomaticPrimerSettings);
             Run("DoubleTrack signs", () => signs.Configure(settings.DoubleTrackSignClearance, enabled));
             Run("Bogie Visual Smoothing", () => bogies.Configure(settings.BogieVisualSmoothing, enabled));
@@ -158,6 +162,23 @@ namespace DadsToolbox
             if (registrationStatus != reason) { registrationStatus = reason; Log("Skin registration", reason); }
         }
 
+        private static void ApplyPartRepaintSettings()
+        {
+            var skin = UnityModManager.FindMod("SkinManagerMod");
+            string reason = !enabled ? "Toolbox disabled" : !settings.LoadedPartRepaintFix ? "Off" : null;
+            if (reason == null && (skin == null || !skin.Loaded || !skin.Active))
+                reason = "Inactive: Skin Manager is absent or disabled.";
+            if (reason == null && skin.Version != new Version(4, 4, 1))
+                reason = "Inactive: supported Skin Manager version is 4.4.1; found " + skin.Version + ".";
+            if (reason != null) partRepaint.Uninstall();
+            else
+            {
+                partRepaint.Install(skin.Assembly, text => Log("Loaded part repaint", text));
+                reason = partRepaint.Status;
+            }
+            if (repaintStatus != reason) { repaintStatus = reason; Log("Loaded part repaint", reason); }
+        }
+
         private static void ApplyAutomaticPrimerSettings()
         {
             var skin = UnityModManager.FindMod("SkinManagerMod");
@@ -213,6 +234,7 @@ namespace DadsToolbox
             ok &= Cleanup("CCL Smoke Fix", () => smoke.Stop());
             ok &= Cleanup("Skin damage", () => { skinDamage.Uninstall(); SetStatus("Toolbox disabled"); return !skinDamage.Active; });
             ok &= Cleanup("Skin registration", () => { skinRegistration.Uninstall(); registrationStatus = "Toolbox disabled"; return !skinRegistration.Active; });
+            ok &= Cleanup("Loaded part repaint", () => { partRepaint.Uninstall(); repaintStatus = "Toolbox disabled"; return !partRepaint.Active; });
             ok &= Cleanup("Prevent automatic primer", () => { automaticPrimer.Uninstall("Toolbox disabled"); return !automaticPrimer.Active; });
             ok &= Cleanup("DoubleTrack signs", () => {
                 if (final) signs.Unload(); else signs.Configure(settings.DoubleTrackSignClearance, false);
@@ -259,6 +281,8 @@ namespace DadsToolbox
             Option(ref settings.SkinDamageFix, "Skin Manager: preserve scorched appearance", status, "Skin damage");
             GUILayout.Label("Affects future skin applications. Native repair restores normal appearance.");
             Option(ref settings.SkinRegistrationFix, "Skin Manager: embedded CCL skin registration", registrationStatus, "Skin registration");
+            Option(ref settings.LoadedPartRepaintFix, "Skin Manager: repaint loaded doors and controls", repaintStatus, "Loaded part repaint");
+            GUILayout.Label("Doors and cabs already loaded when this is switched on update once they reload.");
             Option(ref settings.PreventAutomaticPrimer, "Prevent automatic primer", automaticPrimer.Status);
             Option(ref settings.DoubleTrackSignClearance, "DoubleTrack sign clearance", signs.Status, "DoubleTrack signs");
             GUILayout.Label("Minimum horizontal centreline clearance: " + settings.SignClearance.MinimumClearance.ToString("0.00") + " m");
@@ -269,7 +293,7 @@ namespace DadsToolbox
             if (GUILayout.Button("Re-scan DoubleTrack signs")) Run("DoubleTrack signs", () => signs.Refresh());
             GUILayout.Label("Previously moved signs require restart for exact restoration.");
             Option(ref settings.BogieVisualSmoothing, "Bogie Visual Smoothing", bogies.Status);
-            GUILayout.Label("Smooths visual copies; native steering, physics and animation remain authoritative.");
+            GUILayout.Label("Smooths how nearby moving bogies are drawn; native steering, physics and animation are unchanged.");
             if (GUILayout.Button("Refresh mapped bogie visuals")) Run("Bogie Visual Smoothing", () => bogies.Refresh());
             if (GUILayout.Button("Write bogie coverage report")) Run("Bogie Visual Smoothing", () => bogies.WriteCoverage());
             if (GUILayout.Button("Retry optional features"))
@@ -318,6 +342,7 @@ namespace DadsToolbox
                         case "CCL Smoke Fix": return smoke.Stop();
                         case "Skin damage": skinDamage.Uninstall(); return !skinDamage.Active;
                         case "Skin registration": skinRegistration.Uninstall(); return !skinRegistration.Active;
+                        case "Loaded part repaint": partRepaint.Uninstall(); return !partRepaint.Active;
                         case "Prevent automatic primer": automaticPrimer.Uninstall(); return !automaticPrimer.Active;
                         case "DoubleTrack signs": signs.Configure(settings.DoubleTrackSignClearance, false); return !signs.Active;
                         default: return true;
