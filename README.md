@@ -2,9 +2,9 @@
 
 A collection of fixes and tweaks for Derail Valley, together in one Unity Mod Manager mod. Turn each fix on or off independently, with extra settings for sound pitch and sign clearance.
 
-**1.0.0-rc.5** is a release candidate for testing. [Changelog](CHANGELOG.md) · [User guide](docs/README.md)
+Current version: **1.1.0**. [Changelog](CHANGELOG.md) · [User guide](docs/README.md)
 
-Download the [1.0.0-rc.5 prerelease](https://github.com/james-taplin/dads-toolbox/releases/tag/1.0.0-rc.5).
+Download the [1.1.0 release](https://github.com/james-taplin/dads-toolbox/releases/tag/1.1.0).
 
 ## What's included
 
@@ -41,7 +41,7 @@ On Windows, with a .NET SDK and Derail Valley installed:
 .\Build.ps1 -GamePath 'C:\path\to\Derail Valley'
 ~~~
 
-[Technical validation](docs/VALIDATION-1.0.0-rc.5.md) is available for contributors.
+[Technical validation](docs/VALIDATION-1.1.0.md) is available for contributors.
 
 ## Credits and permissions
 

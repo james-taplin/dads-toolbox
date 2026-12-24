@@ -292,7 +292,7 @@ public static class NativeSoundChecks
         var clipInfo=((IDictionary)Get(f.catalogue,"Clips"))[f.clip];
         var chuffs=Enum.Parse(T("DadsToolbox.LocoSound.SoundKind"),"Chuffs");
         var maximum=options.GetType().GetField("MaximumPitch",BF);
-        // Builds before rc.5 compared boiler area. Where that field exists, give it the
+        // Builds before 1.1.0 compared boiler area. Where that field exists, give it the
         // opposite ratio so a build still using it moves the pitch the wrong way.
         var oldEngineArea=f.engine.GetType().GetField("Area",BF);var oldDonorArea=donor.GetType().GetField("Area",BF);
         Action<double,double,float> steam=(mass,donorMass,strength)=>{

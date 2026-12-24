@@ -1,6 +1,6 @@
 param(
     [string]$Path,
-    [ValidatePattern('^(dev|rc\.[1-9][0-9]*)?$')][string]$ReleaseSuffix = 'rc.5'
+    [ValidatePattern('^(dev|rc\.[1-9][0-9]*)?$')][string]$ReleaseSuffix = ''
 )
 $ErrorActionPreference = 'Stop'
 if (-not $Path) {
@@ -8,7 +8,7 @@ if (-not $Path) {
     $taskReleaseVersion = $taskVersion + $(if ($ReleaseSuffix) { '-' + $ReleaseSuffix } else { '' })
     $Path = Join-Path $PSScriptRoot ('releases\DadsToolbox-' + $taskReleaseVersion + '.zip')
 }
-Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $taskExpected = @('Info.json', 'DadsToolbox.dll', 'README.md', 'ISSUE_AND_FIX.md', 'validation.json')
 $taskArchive = [IO.Compression.ZipFile]::OpenRead($Path)
 $taskChecked = @()

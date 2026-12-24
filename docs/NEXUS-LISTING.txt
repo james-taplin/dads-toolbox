@@ -8,7 +8,7 @@ Steam chuff and smoke fixes, smoother bogie visuals, CCL control repairs, sound 
 
 FILE NAME / VERSION
 Dad's Toolbox — Public Beta
-1.0.0-rc.5
+1.1.0
 
 MAIN DESCRIPTION — Nexus BBCode
 
@@ -57,7 +57,7 @@ Some fixes change already-loaded vehicles or signs. Restart for a clean comparis
 
 [b]Public beta[/b]
 
-Chuff Fix has been listening-tested on 2-, 4-, 6- and 16-cylinder locomotives. Earlier release candidates have been checked in game for chuff adaptation, smoke correction and other fixes. The changes in 1.0.0-rc.5 have passed automated tests but have had little or no testing in the game so far. This is still a beta: individual locomotive setups and combinations of mods can differ. No multiplayer compatibility guarantee is made for this release.
+Chuff Fix has been listening-tested on 2-, 4-, 6- and 16-cylinder locomotives. Earlier release candidates have been checked in game for chuff adaptation, smoke correction and other fixes. The changes in 1.1.0 have passed automated tests but have had little or no testing in the game so far. This is still a beta: individual locomotive setups and combinations of mods can differ. No multiplayer compatibility guarantee is made for this release.
 
 If something goes wrong, include Player.log, your Toolbox/game versions, the affected locomotive and the steps needed to reproduce it. A short clip is useful for sound or visual problems.
 
@@ -88,15 +88,15 @@ You may use, copy, modify, distribute, sublicense and sell copies, including in 
 Keeping a link to the original project and clearly identifying modified versions is appreciated, but is not an additional licence condition. Third-party projects retain their own copyrights and licences.
 
 NEXUS CHANGELOG
-1.0.0-rc.5
+1.1.0
 
-Steam sound pitch now follows locomotive mass compared with the stock locomotive the sound came from, the same way diesels already work. It used boiler size before. Your steam strength and pitch limits are kept, but the same setting can sound different, so check it.
-Prevent automatic primer by default. Invalid new paint choices fall back to compatible paint, with one shared choice for Passenger Jobs consists.
-Loaded doors, cabs and outside controls now change with the body when a CCL vehicle is repainted, including to and from Primer. Separate switch, on by default.
-DV People waiting and getting-off points now work at stations where DoubleTrack, or another mod, has renamed the platform track. Before, no conductor appeared and nobody boarded there. Separate switch, on by default.
+Added a DV People fix. The conductor and passengers now appear at stations where DoubleTrack, or another mod, has renamed the platform track.
+Added Skin Manager: repaint loaded doors and controls. Doors, cabs and outside controls that are already loaded now change with the body when a CCL vehicle is repainted.
+Added Prevent automatic primer. Vehicles are no longer automatically given primer. An unsuitable automatic paint choice falls back to paint that fits, and Passenger Jobs trains share one choice. Saved and manually chosen paint is left alone.
+Steam sound pitch now follows locomotive mass compared with the stock locomotive the sound came from, the same way diesels already work. It used boiler size before. Your steam strength and pitch limits are kept, but the same setting can sound different.
 Rebuilt Bogie Visual Smoothing. It now smooths the stepped turning of the game's rail guide, and works at low speed as well as high.
-Bogie smoothing no longer copies vehicle meshes, which was costing a large part of each frame in busy yards. Only moving vehicles within about 50 m are touched, and only while the player's view is drawn.
-Bogie parts hidden or repainted by other mods, including Rearranged S060 tender gear, are drawn as those mods leave them. Couplers, buffers and hoses stay native.
+Bogie smoothing no longer copies vehicle meshes, which cost a lot of frame time in busy yards. Only moving vehicles within about 50 m are touched, and only while the player's view is drawn.
+Bogie parts hidden or repainted by other mods, including Rearranged S060 tender gear, are drawn as those mods leave them. Couplers, buffers and hoses are left to the game.
 
 1.0.0-rc.4 — Initial public release candidate
 

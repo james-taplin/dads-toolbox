@@ -1,9 +1,9 @@
 ﻿{
     "date":  "2026-12-24",
     "package":  "DadsToolbox",
-    "version":  "1.0.0",
-    "status":  "release candidate; isolated integration verified; final live acceptance pending",
-    "binarySha256":  "BB434A0D17C66BD088ABFEFDABE473AB19FD8DD931BC60A454B21BF469215CEE",
+    "version":  "1.1.0",
+    "status":  "release; isolated integration verified; final live acceptance pending",
+    "binarySha256":  "69C63897D16E89426196C6A6A51F524B4D4E79EEC93B3E1F6441DDFEAE55001C",
     "passed":  21387,
     "failed":  0,
     "modules":  [
@@ -104,7 +104,7 @@
                        "failed":  0,
                        "scope":  "Exact combined DLL parent, twelve independent preferences/all 4096 native UMM XML combinations, older Toolbox settings and nested sound values, sole callback/event ownership, off/disabled and optional dependency-waiting lifecycles, recreation, all twelve cleanup attempts and foreign-owner preservation. Active vanilla-capable bogie and Chuff runtimes are validated separately in Unity; no native Unity/game/audio execution in this suite.",
                        "evidence":  "evidence/combined/checks.txt",
-                       "receiptSha256":  "82511A389428FDAA1510B77782B61903FFA69FDEE6F4E2509A838B3908AD5B22"
+                       "receiptSha256":  "767A5ADC67594407FD216C7D3E8ECBE73551ADE47C7153A6E36B8D27DDF9FF46"
                    },
                    {
                        "id":  "primer",
@@ -112,7 +112,7 @@
                        "failed":  0,
                        "scope":  "Installed Skin Manager and Passenger Jobs selection, cache and paint persistence on synthetic cars in Unity Editor. No gameplay.",
                        "evidence":  "evidence/primer/native-fixture-checks.txt",
-                       "receiptSha256":  "539A441027B369E225F7A818217E372B9319ED90958D820F37E760BC4E501786"
+                       "receiptSha256":  "A0617AE1A02F54D3A7DE5D9A277C16A54C2A84B554EEBF57EC31157B2D91695A"
                    },
                    {
                        "id":  "platform-tracks",
@@ -120,7 +120,7 @@
                        "failed":  0,
                        "scope":  "Installed DV People markers, track search, cache and loading step against native track types on generated rails in Unity Editor. No game launch, real stations, trains or boarding.",
                        "evidence":  "evidence/platform-tracks/native-fixture-checks.txt",
-                       "receiptSha256":  "E34AB85F3C87DD6107F3478538CBDF54BAA0F2B9B9538F588170B7B9773C3212"
+                       "receiptSha256":  "A1287FDA18A45106D0F6F511742B49C69008B5B2312D8BDC264D6537938B739D"
                    },
                    {
                        "id":  "hud",
@@ -128,7 +128,7 @@
                        "failed":  0,
                        "scope":  "hud canonical regression fixture adapted to reference exact combined DLL. Actual installed managed targets/UMM/Harmony; controlled native-body/speed boundaries; no game process or installation.",
                        "evidence":  "evidence/hud/checks.txt",
-                       "receiptSha256":  "F106B64A8185EA7A737FD9A719049D9832A22995EC29F3B1E9AE328B875CB9B0"
+                       "receiptSha256":  "0363FFD5C338210A1B42D99B2EAF3F7EC31104F080CB9D17DC2EE25D20DCA456"
                    },
                    {
                        "id":  "smoke",
@@ -136,7 +136,7 @@
                        "failed":  0,
                        "scope":  "smoke canonical regression fixture adapted to reference exact combined DLL. Actual installed managed targets/UMM/Harmony; controlled native-body/speed boundaries; no game process or installation.",
                        "evidence":  "evidence/smoke/checks.txt",
-                       "receiptSha256":  "024406BF15F96B242ED79D4E535DEE694914F1E15D8CDC9423D1CB1F0F777165"
+                       "receiptSha256":  "389ACC9A691693FBD27C270E3461FD57335F66C96C1D63189A9CC9DDEECE6744"
                    },
                    {
                        "id":  "controls",
@@ -144,7 +144,7 @@
                        "failed":  0,
                        "scope":  "Actual adapted source regressions using explicit managed Unity/control/input stand-ins and audited native input method excerpts; original23 pure math/key-plan checks; exact DLL lifecycle with actual installed UMM/Harmony/native method targets and inactive synthetic Unity component/shared-port/authored-input/scheduler reference remapping. ActionReference fields are omitted identically by native authored input, original standalone candidate and merged component in this fixture, so their cloning remains unavailable/unverified. Live native controls, Rewired focus, physics, real reach, real locomotive prefabs, save/load and gameplay not executed.",
                        "evidence":  "evidence/controls/result.json",
-                       "receiptSha256":  "DD87A89203B61924A4235F767572D824A5D9F0E775261EEA28E22A9E05F8B895"
+                       "receiptSha256":  "E0A48DB68C6AB8C929BB5E37A6E027A7B3D751F01407D7A95A8ECC7234347F6C"
                    },
                    {
                        "id":  "sound",
@@ -152,7 +152,7 @@
                        "failed":  0,
                        "scope":  "Source-linked bidirectional steam and non-steam mass rules plus exact-DLL native AudioSource/one-shot/Doppler desired-and-applied pitch writes, curve/caps/strength/restoration, ownership and lifecycle fixtures. Seeded catalogue and inactive car; isolated active audio-only node verifies many-layer discovery, metadata refresh, shared hierarchy inventory and diagnostic cleanup. No game boot, real pack discovery, audible playback or live performance acceptance.",
                        "evidence":  "evidence/sound/native-fixture-checks.txt",
-                       "receiptSha256":  "F8C2CA28384C315D2E9F504A2923AFF93F7DB7E73F07AE00184A2156A007E0F6"
+                       "receiptSha256":  "FFE2A1A669B898DB4550226B447085AF0C6E64D850DD050CDC1799DD1175346C"
                    },
                    {
                        "id":  "bogies",
@@ -160,7 +160,7 @@
                        "failed":  0,
                        "scope":  "Exact DLL with real camera renders and real Bogie, TrainCar, RailTrack and rail guide types in isolated Unity Play Mode. Generated rail and vehicles; game startup callbacks suppressed. Covers smoothed heading, exact restoration, untouched physics, native fallbacks, constrained visuals and vehicle selection. No game boot, vehicle packs, moving physics, VR or in-game appearance or performance acceptance.",
                        "evidence":  "evidence/bogies/native-fixture-checks.txt",
-                       "receiptSha256":  "45CCF3D9CC74478C8BC41A2B9BCE61C3B75562A2B27CEB501A1CFF5E028A18E4"
+                       "receiptSha256":  "48DB9366CAF33992BEC6FD95E60ABA269E00D828A17D67C2A6B6F28B9C09B228"
                    },
                    {
                        "id":  "chuff",
@@ -168,13 +168,13 @@
                        "failed":  0,
                        "scope":  "112 current source-linked Reader/Loop adapter cases with real installed Harmony and verbatim native reader methods, plus exact combined DLL in isolated Unity Play Mode with real reader Init/Deinit/UpdateLoops, seeded native engine/flow/Port identities, muted AudioSource and real AudioClip PCM APIs. Both routing/activation orders, ownership, effective-frequency restoration and lifecycle. The preserved0.2.0 negative control must fail3routing cases and is excluded from candidate failure count. Stub/native boundaries explicit in subverdicts; no game packs, engine physics, native one-shot pool, audible listening or live performance acceptance.",
                        "evidence":  "evidence/chuff/native-fixture-checks.txt",
-                       "receiptSha256":  "7C2905619CF92C1392C5257E32A64F6FC665C53057A2FE872E301DA0AD19F92A"
+                       "receiptSha256":  "DD52E864138AA8B7F036252508C337872B566E4B4D930AFE6947855AC0301199"
                    }
                ],
     "sourceHashes":  [
                          {
                              "path":  "src/AssemblyInfo.cs",
-                             "sha256":  "BD52F5588B24D073390E5CBF226D8A008BBE38E314A912037F8894FEDCC386B4"
+                             "sha256":  "FD617ECE6AA2FC396610588E6BE92CF894C3EBA6FD74CFAE97CFC176A7A4DDB5"
                          },
                          {
                              "path":  "src/AutomaticPrimerFix.cs",
@@ -242,7 +242,7 @@
                          },
                          {
                              "path":  "src/Main.cs",
-                             "sha256":  "1380E1DE6743AC68F6E8ACDDF76BED49546207BD2974DF2919848CDEECE879A3"
+                             "sha256":  "113723CF5BE3ADA8EF9F4C338D710B05F2EC51D79D10A4E64EB383A4EE57B084"
                          },
                          {
                              "path":  "src/PlatformTrackFix.cs",

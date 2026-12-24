@@ -1,6 +1,6 @@
 # Development checkout
 
-Use the repository root for builds. The current source and public prerelease are 1.0.0-rc.5. Earlier validation files describe earlier builds.
+Use the repository root for builds. The current source and public release are 1.1.0. Earlier validation files describe earlier builds.
 
 From PowerShell 7 with the installed game assemblies and .NET SDK available, run these from the root.
 
@@ -15,4 +15,4 @@ The two suites cover the combined settings, module lifecycle and managed integra
 
 Keep local research, third-party sources and old workspaces under the ignored local directory. Build outputs and raw evidence stay local. Use the tracked src and tests directories for development.
 
-Build first and run all thirteen suites against the same DLL, including tests/Run-NativePrimerFixture.ps1 and tests/Run-NativePlatformTrackFixture.ps1. Package.ps1 validates their receipts before packaging rc.5. Package-Nexus.ps1 verifies that archive before creating the minimal install ZIP. Neither script publishes anything.
+Build first and run all thirteen suites against the same DLL, including tests/Run-NativePrimerFixture.ps1 and tests/Run-NativePlatformTrackFixture.ps1. Package.ps1 validates their receipts before packaging. Package-Nexus.ps1 verifies that archive before creating the minimal install ZIP. Neither script publishes anything.

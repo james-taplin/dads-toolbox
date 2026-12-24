@@ -1,14 +1,23 @@
 # Changelog
 
-## [1.0.0-rc.5](https://github.com/james-taplin/dads-toolbox/releases/tag/1.0.0-rc.5) — 24 December 2026
+## [1.1.0](https://github.com/james-taplin/dads-toolbox/releases/tag/1.1.0) — 24 December 2026
 
-- Steam sound pitch now follows locomotive mass compared with the stock locomotive the sound came from, the same way diesels already work. It used boiler size before. Your steam strength and pitch limits are kept, but the same setting can sound different, so check it.
-- Prevent automatic primer by default. Invalid new paint choices fall back to compatible paint, with one shared choice for Passenger Jobs consists.
-- Loaded doors, cabs and outside controls now change with the body when a CCL vehicle is repainted, including to and from Primer. Separate switch, on by default.
-- DV People waiting and getting-off points now work at stations where DoubleTrack, or another mod, has renamed the platform track. Before, no conductor appeared and nobody boarded there. Separate switch, on by default.
+Changes since 1.0.0-rc.4.
+
+### New fixes
+
+Each has its own switch and is on by default.
+
+- Added a DV People fix. The conductor and passengers now appear at stations where DoubleTrack, or another mod, has renamed the platform track.
+- Added Skin Manager: repaint loaded doors and controls. Doors, cabs and outside controls that are already loaded now change with the body when a CCL vehicle is repainted.
+- Added Prevent automatic primer. Vehicles are no longer automatically given primer. An unsuitable automatic paint choice falls back to paint that fits, and Passenger Jobs trains share one choice. Saved and manually chosen paint is left alone.
+
+### Changes
+
+- Steam sound pitch now follows locomotive mass compared with the stock locomotive the sound came from, the same way diesels already work. It used boiler size before. Your steam strength and pitch limits are kept, but the same setting can sound different.
 - Rebuilt Bogie Visual Smoothing. It now smooths the stepped turning of the game's rail guide, and works at low speed as well as high.
-- Bogie smoothing no longer copies vehicle meshes, which was costing a large part of each frame in busy yards. Only moving vehicles within about 50 m are touched, and only while the player's view is drawn.
-- Bogie parts hidden or repainted by other mods, including Rearranged S060 tender gear, are drawn as those mods leave them. Couplers, buffers and hoses stay native.
+- Bogie smoothing no longer copies vehicle meshes, which cost a lot of frame time in busy yards. Only moving vehicles within about 50 m are touched, and only while the player's view is drawn.
+- Bogie parts hidden or repainted by other mods, including Rearranged S060 tender gear, are drawn as those mods leave them. Couplers, buffers and hoses are left to the game.
 
 ## [1.0.0-rc.4](https://github.com/james-taplin/dads-toolbox/releases/tag/1.0.0-rc.4) — 3 November 2026
 

@@ -1,11 +1,11 @@
-param([string]$BaseZip, [string]$ReleaseSuffix = 'rc.5')
+param([string]$BaseZip, [string]$ReleaseSuffix = '')
 $ErrorActionPreference = 'Stop'
-$taskVersion = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Info.json') -Raw | ConvertFrom-Json).Version + '-' + $ReleaseSuffix
+$taskVersion = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Info.json') -Raw | ConvertFrom-Json).Version + $(if ($ReleaseSuffix) { '-' + $ReleaseSuffix } else { '' })
 if (-not $BaseZip) { $BaseZip = Join-Path $PSScriptRoot ('releases\DadsToolbox-' + $taskVersion + '.zip') }
 $taskOutput = Join-Path $PSScriptRoot ('releases\DadsToolbox-' + $taskVersion + '-Nexus.zip')
 if ([IO.Path]::GetFullPath($BaseZip) -eq [IO.Path]::GetFullPath($taskOutput)) { throw 'Preserve the original validated archive.' }
 & (Join-Path $PSScriptRoot 'VerifyPackage.ps1') -Path $BaseZip -ReleaseSuffix $ReleaseSuffix
-Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $taskOriginal = @('Info.json','DadsToolbox.dll','README.md','ISSUE_AND_FIX.md','validation.json')
 $taskInstall = @('Info.json','DadsToolbox.dll','LICENSE.txt')
 $taskBytes = @{}
@@ -61,4 +61,4 @@ try {
     added = @('LICENSE.txt'); excluded = @('README.md','ISSUE_AND_FIX.md','validation.json','CREDITS.txt')
     entriesVerified = 3; published = $false
 } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $PSScriptRoot 'releases\nexus-release-receipt.json') -Encoding utf8
-Write-Output "Verified minimal Nexus RC: $taskOutput (same validated DLL and UMM metadata; MIT notice retained)."
+Write-Output "Verified minimal Nexus package: $taskOutput (same validated DLL and UMM metadata; MIT notice retained)."

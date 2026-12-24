@@ -1,6 +1,6 @@
 param(
     [string]$GamePath = 'B:\SteamLibrary\steamapps\common\Derail Valley',
-    [ValidatePattern('^(dev|rc\.[1-9][0-9]*)?$')][string]$ReleaseSuffix = 'rc.5'
+    [ValidatePattern('^(dev|rc\.[1-9][0-9]*)?$')][string]$ReleaseSuffix = ''
 )
 $ErrorActionPreference = 'Stop'
 & (Join-Path $PSScriptRoot 'WriteValidation.ps1')
@@ -38,7 +38,7 @@ try {
 } finally { $taskArchive.Dispose(); $taskStream.Dispose() }
 
 $taskReceipt = [ordered]@{
-    version = $taskInfo.Version; releaseVersion = $taskReleaseVersion; status = 'release candidate; final live acceptance pending'
+    version = $taskInfo.Version; releaseVersion = $taskReleaseVersion; status = 'release; final live acceptance pending'
     package = $taskZip; packageSha256 = (Get-FileHash -LiteralPath $taskZip).Hash
     files = @($taskPackageFiles | ForEach-Object { Get-FileHash -LiteralPath (Join-Path $taskPackageRoot $_) | Select-Object Path, Hash })
     installed = $false; gameLaunched = $false; publiclyUploaded = $false

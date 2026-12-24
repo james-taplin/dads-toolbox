@@ -112,7 +112,7 @@ foreach ($taskSuite in @('combined','primer','platform-tracks','hud','smoke','co
 $taskAdditionalPassed = 0
 foreach ($taskCheck in $taskAdditional) { $taskAdditionalPassed += [int]$taskCheck['passed'] }
 $taskValidation = [ordered]@{
-    date = (Get-Date -Format yyyy-MM-dd); package = 'DadsToolbox'; version = $taskInfo.Version; status = 'release candidate; isolated integration verified; final live acceptance pending'
+    date = (Get-Date -Format yyyy-MM-dd); package = 'DadsToolbox'; version = $taskInfo.Version; status = 'release; isolated integration verified; final live acceptance pending'
     binarySha256 = $taskHash; passed = $taskManagedPassed + $taskNativePassed + $taskSignsPassed + $taskRegistrationPassed + $taskAdditionalPassed; failed = 0
     modules = @('SkinDamageFix','SkinRegistrationFix','LoadedPartRepaintFix','PreventAutomaticPrimer','DoubleTrackSigns','HudGuard','CclControlFix','LocoSoundPitch','SmokeFix','BogieVisualSmoothing','ChuffFix','PlatformTrackFix')
     features = @('HUD Guard','CCL Control Fix','Loco Sound Pitch','Skin scorch protection','Embedded skin registration','Loaded door and control repaint','Prevent automatic primer','CCL Smoke Fix','DoubleTrack sign clearance','Bogie Visual Smoothing','Chuff Fix','DV People platform points')

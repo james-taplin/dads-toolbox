@@ -1,4 +1,4 @@
-# Validation: 1.0.0-rc.5
+# Validation: 1.1.0
 
 All thirteen suites pass: **21,387 checks, zero failures**, against the same
 compiled DLL. They were completed on 24 December 2026.
@@ -47,4 +47,4 @@ saved choices are kept.
 - Locomotive and mod combinations vary. Multiplayer is unverified.
 
 DLL SHA256:
-`BB434A0D17C66BD088ABFEFDABE473AB19FD8DD931BC60A454B21BF469215CEE`
+`69C63897D16E89426196C6A6A51F524B4D4E79EEC93B3E1F6441DDFEAE55001C`
