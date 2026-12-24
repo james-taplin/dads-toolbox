@@ -292,9 +292,12 @@ public static class NativeSoundChecks
         var clipInfo=((IDictionary)Get(f.catalogue,"Clips"))[f.clip];
         var chuffs=Enum.Parse(T("DadsToolbox.LocoSound.SoundKind"),"Chuffs");
         var maximum=options.GetType().GetField("MaximumPitch",BF);
-        Action<double,double,float> steam=(area,baseline,strength)=>{
-            Set(f.engine,"Steam",true); Set(f.engine,"Area",area); Set(donor,"Area",baseline);
-            Set(f.catalogue,"Area060",18.06d); Set(f.catalogue,"Area282",47d);
+        // Builds before rc.5 compared boiler area. Where that field exists, give it the
+        // opposite ratio so a build still using it moves the pitch the wrong way.
+        var oldEngineArea=f.engine.GetType().GetField("Area",BF);var oldDonorArea=donor.GetType().GetField("Area",BF);
+        Action<double,double,float> steam=(mass,donorMass,strength)=>{
+            Set(f.engine,"Steam",true); Set(f.engine,"Mass",mass*1000); Set(donor,"Mass",donorMass*1000);
+            if(oldEngineArea!=null)oldEngineArea.SetValue(f.engine,donorMass);if(oldDonorArea!=null)oldDonorArea.SetValue(donor,mass);
             Set(options,"Strength",strength); Set(f.binding,"Kind",chuffs); Set(clipInfo,"Kind",chuffs);
             ((IDictionary)Get(f.engine,"ResolvedDonors")).Clear();
         };
@@ -304,7 +307,7 @@ public static class NativeSoundChecks
             float c48=(float)Math.Pow(44.50/47,-.2*6.4955945f);
             long writes=(long)Get(f.binding,"ShiftWrites"); Pitch(f);
             Check(f.source.pitch>f.baseline && Near(f.source.pitch,f.baseline*c48) && (long)Get(f.binding,"ShiftWrites")==writes+1,
-                "C48A-sized boiler using S282 audio changes actual AudioSource pitch upward and records a write");
+                "steam locomotive lighter than its sound donor raises actual AudioSource pitch and records a write");
             int firstAppliedLog=report.ToString().Split(new[]{"Applied pitch:"},StringSplitOptions.None).Length;
             Check(firstAppliedLog>1,"completed native pitch write produces an applied-pitch diagnostic");
             for(int i=0;i<20;i++)Pitch(f);
@@ -313,15 +316,15 @@ public static class NativeSoundChecks
             Set(engineType,"Context",f.engine);
             var shot=toolbox.GetType("DadsToolbox.LocoSound.OneShotPatch",true).GetMethod("Prefix",BF);
             var args=new object[]{f.clip,null,null,1.5f};shot.Invoke(null,args);
-            Check(Near((float)args[3],1.5f*c48),"smaller steam boiler raises native one-shot pitch before scheduling");
+            Check(Near((float)args[3],1.5f*c48),"lighter steam locomotive raises native one-shot pitch before scheduling");
             steam(47,47,6.4955945f);writes=(long)Get(f.binding,"ShiftWrites");Pitch(f);
-            Check(Near(f.source.pitch,f.baseline) && (long)Get(f.binding,"ShiftWrites")==writes,"L74-sized boiler using S282 audio stays neutral with no pitch write");
+            Check(Near(f.source.pitch,f.baseline) && (long)Get(f.binding,"ShiftWrites")==writes,"steam locomotive matching its sound donor mass stays neutral with no pitch write");
             steam(94,47,1);Pitch(f);
-            Check(f.source.pitch<f.baseline && Near(f.source.pitch,f.baseline*(float)Math.Pow(2,-.2)),"larger boiler lowers actual native steam layer pitch");
+            Check(f.source.pitch<f.baseline && Near(f.source.pitch,f.baseline*(float)Math.Pow(2,-.2)),"heavier steam locomotive lowers actual native steam layer pitch");
             steam(18.06,47,1);Pitch(f);
-            Check(f.source.pitch>f.baseline,"matching S060 boiler size does not suppress an S282-donor upward adjustment");
+            Check(f.source.pitch>f.baseline,"steam locomotive much lighter than its donor still pitches upward");
             steam(47,18.06,1);Pitch(f);
-            Check(f.source.pitch<f.baseline,"matching S282 boiler size does not suppress an S060-donor downward adjustment");
+            Check(f.source.pitch<f.baseline,"steam locomotive much heavier than its donor still pitches downward");
             Check(maximum!=null,"steam upper pitch cap is independently configurable");
             if(maximum!=null)
             {
@@ -336,7 +339,7 @@ public static class NativeSoundChecks
                 Set(options,"Strength",.5f);Refresh();
                 Check(f.source.pitch>f.baseline && f.source.pitch<normal,"steam strength edits refresh captured input at the reduced percentage");
                 steam(44.50,47,1);Pitch(f);Discover(f);
-                Check(f.direct.pitch>1.1f,"smaller boiler also raises owned direct AudioSource pitch");
+                Check(f.direct.pitch>1.1f,"lighter steam locomotive also raises owned direct AudioSource pitch");
                 Set(options,"Strength",0f);Refresh();
                 Check(Near(f.source.pitch,f.baseline) && Near(f.direct.pitch,1.1f),"zero steam strength restores both layered and direct sources");
                 steam(47,47,1);Set(f.engine,"Stock",true);Pitch(f);
@@ -348,7 +351,28 @@ public static class NativeSoundChecks
                 Check(Near(f.source.pitch,f.baseline),"cab-equipment exclusion also prevents upward steam writes");
             }
             Set(f.binding,"Kind",chuffs);
-            Set(f.engine,"Steam",false);Set(f.engine,"Mass",50d);Set(donor,"Area",0d);
+            steam(94,47,1);Set(options,"NonSteamStrength",0f);Pitch(f);
+            Check(Near(f.source.pitch,f.baseline*(float)Math.Pow(2,-.2)),"steam keeps its own strength when diesel strength is zero");
+            Set(options,"Strength",0f);Set(options,"NonSteamStrength",10f);Pitch(f);
+            Check(Near(f.source.pitch,f.baseline),"diesel strength does not move steam pitch");
+            // Two donors share one recording. Equal masses give one answer; different masses stay ambiguous.
+            var second=New(T("DadsToolbox.LocoSound.StockAudio+Donor"));Set(second,"Id","SecondNativeDonor");Set(second,"Mask",2);Set(second,"Mass",47000d);
+            var donors=(IList)Get(f.catalogue,"Donors");donors.Add(second);
+            // Each pitch write reads the donors again from the exact clip in the catalogue.
+            var clipDonors=Get(clipInfo,"Donors");Set(clipInfo,"Donors",3);
+            var votes=(IDictionary)Get(f.engine,"Votes");votes.Clear();votes[1]=1;
+            steam(94,47,1);Set(second,"Mass",30000d);Pitch(f);
+            Check(Near(f.source.pitch,f.baseline*(float)Math.Pow(2,-.2)),"donor votes settle a steam recording shared by donors of different mass");
+            votes.Clear();Set(second,"Mass",47000d);
+            try
+            {
+                steam(94,47,1);Pitch(f);
+                Check(Near(f.source.pitch,f.baseline*(float)Math.Pow(2,-.2)),"steam recording shared by equal-mass donors resolves");
+                Set(second,"Mass",30000d);steam(94,47,1);Pitch(f);
+                Check(Near(f.source.pitch,f.baseline),"steam recording shared by donors of different mass stays unchanged until a donor is chosen");
+            }
+            finally { votes.Clear();donors.Remove(second);Set(clipInfo,"Donors",clipDonors);Set(f.engine,"Ambiguous",false);((IDictionary)Get(f.engine,"ResolvedDonors")).Clear(); }
+            Set(f.engine,"Steam",false);Set(f.engine,"Mass",50d);Set(donor,"Mass",100d);
             Set(options,"NonSteamStrength",1f);Set(options,"NonSteamMaximumPitch",1.1f);Pitch(f);
             Check(Near(f.source.pitch,f.baseline*1.1f),"lighter diesel receives actual upward pitch bounded by its upper cap");
             Set(f.engine,"Mass",200d);Set(options,"NonSteamMinimumPitch",.9f);Pitch(f);
@@ -361,7 +385,8 @@ public static class NativeSoundChecks
         finally
         {
             Set(engineType,"Context",null);Set(f.engine,"Steam",false);Set(f.engine,"Mass",200d);Set(f.engine,"Stock",false);
-            Set(donor,"Area",0d);Set(options,"Strength",1f);Set(options,"MinimumPitch",.25f);if(maximum!=null)maximum.SetValue(options,2f);
+            if(oldEngineArea!=null)oldEngineArea.SetValue(f.engine,0d);if(oldDonorArea!=null)oldDonorArea.SetValue(donor,0d);
+            Set(donor,"Mass",100d);Set(options,"Strength",1f);Set(options,"MinimumPitch",.25f);if(maximum!=null)maximum.SetValue(options,2f);
             Set(options,"NonSteamStrength",1f);Set(options,"NonSteamMinimumPitch",.25f);Set(options,"NonSteamMaximumPitch",2f);
             Set(f.binding,"Kind",Enum.Parse(T("DadsToolbox.LocoSound.SoundKind"),"Unknown"));Set(clipInfo,"Kind",Enum.Parse(T("DadsToolbox.LocoSound.SoundKind"),"Unknown"));
             f.source.clip=f.clip;((IDictionary)Get(f.engine,"ResolvedDonors")).Clear();Refresh();

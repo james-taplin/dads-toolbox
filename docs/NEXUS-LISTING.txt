@@ -4,11 +4,11 @@ MOD NAME
 Dad's Toolbox
 
 SHORT DESCRIPTION
-Steam chuff and smoke fixes, smoother bogie visuals, CCL control repairs, sound pitch options, skin fixes and track-sign clearance in one configurable UMM mod.
+Steam chuff and smoke fixes, smoother bogie visuals, CCL control repairs, sound pitch options, skin fixes, track-sign clearance and DV People station fixes in one configurable UMM mod.
 
 FILE NAME / VERSION
 Dad's Toolbox — Public Beta
-1.0.0-rc.4
+1.0.0-rc.5
 
 MAIN DESCRIPTION — Nexus BBCode
 
@@ -23,7 +23,7 @@ Dad's Toolbox brings together fixes and optional tweaks for Derail Valley. Each 
 [*][b]Bogie Visual Smoothing[/b] — Smooths how nearby moving bogies turn along the rail while keeping native steering, physics and wheel/rod animation. Works with vanilla and CCL stock.
 [*][b]CCL Smoke Fix[/b] — Corrects affected stack-smoke colour and opacity settings, including overly opaque thick smoke at low exhaust flow.
 [*][b]CCL Control Fix[/b] — Repairs missing control connections on supported CCL locomotives, including keyboard inputs and some rear-cab and HUD connections. It cannot repair every incorrectly authored control.
-[*][b]Loco Sound Pitch[/b] — Adjusts eligible native exterior sounds to suit CCL locomotive size: smaller boilers or lighter diesels pitch up; larger boilers or heavier diesels pitch down. Separate steam and diesel strength settings and upper/lower caps are included. Chuff Fix keeps the rhythmic loops it controls at native exhaust cadence.
+[*][b]Loco Sound Pitch[/b] — Adjusts eligible native exterior sounds to suit CCL locomotive mass: lighter than the stock locomotive the sound came from pitches up; heavier pitches down. Separate steam and diesel strength settings and upper/lower caps are included. Chuff Fix keeps the rhythmic loops it controls at native exhaust cadence.
 [*][b]HUD Guard[/b] — Guards against certain invalid force, power and wheel-slip readings in the supported HeadsUpDisplay mod.
 [*][b]Skin Manager fixes[/b] — Preserves scorch during skin reloads and helps skins bundled with CCL vehicles register correctly, repaints loaded doors and controls with the body, and prevents automatic primer. These are four separate switches.
 [*][b]DoubleTrack sign clearance[/b] — Moves generated signs away from nearby tracks, with adjustable clearance and movement limits.
@@ -36,7 +36,7 @@ Install Unity Mod Manager. The other mods are needed only for their related fixe
 
 [list]
 [*]Custom Car Loader: CCL controls, smoke and locomotive sound pitch.
-[*]Skin Manager 4.4.1: scorch preservation. Embedded-skin registration also requires CCL 3.1.9 or newer; checked with 3.1.11.
+[*]Skin Manager 4.4.1: all four skin fixes. Embedded-skin registration also requires CCL 3.1.9 or newer; checked with 3.1.11.
 [*]HeadsUpDisplay 1.1.2: HUD Guard.
 [*]DoubleTrack 2.1.1: sign clearance.
 [*]DV People 3.1.1: platform points on renamed tracks.
@@ -51,13 +51,13 @@ Install Unity Mod Manager. The other mods are needed only for their related fixe
 [*]Choose your fixes. Each status explains whether the feature is active or waiting for a dependency.
 [/list]
 
-This mod does not replace CCL, Skin Manager, HeadsUpDisplay or DoubleTrack. Keep the dependencies you use installed. Do not run duplicate standalone versions of the included fixes alongside Toolbox. Loco Sound Pitch is incompatible with ZSounds.
+This mod does not replace CCL, Skin Manager, HeadsUpDisplay, DoubleTrack or DV People. Keep the dependencies you use installed. Do not run duplicate standalone versions of the included fixes alongside Toolbox. Loco Sound Pitch is incompatible with ZSounds.
 
 Some fixes change already-loaded vehicles or signs. Restart for a clean comparison after disabling them; the online user guide explains each toggle. When updating, keep Settings.xml if you want to retain your preferences.
 
 [b]Public beta[/b]
 
-Chuff Fix has been listening-tested on 2-, 4-, 6- and 16-cylinder locomotives. The integrated build has also been checked in game for chuff adaptation, smoke correction, visual bogie presentation and other fixes. This is still a beta: individual locomotive setups and combinations of mods can differ. No multiplayer compatibility guarantee is made for this release.
+Chuff Fix has been listening-tested on 2-, 4-, 6- and 16-cylinder locomotives. Earlier release candidates have been checked in game for chuff adaptation, smoke correction and other fixes. The changes in 1.0.0-rc.5 have passed automated tests but have had little or no testing in the game so far. This is still a beta: individual locomotive setups and combinations of mods can differ. No multiplayer compatibility guarantee is made for this release.
 
 If something goes wrong, include Player.log, your Toolbox/game versions, the affected locomotive and the steps needed to reproduce it. A short clip is useful for sound or visual problems.
 
@@ -87,7 +87,17 @@ You may use, copy, modify, distribute, sublicense and sell copies, including in 
 
 Keeping a link to the original project and clearly identifying modified versions is appreciated, but is not an additional licence condition. Third-party projects retain their own copyrights and licences.
 
-INITIAL NEXUS CHANGELOG
+NEXUS CHANGELOG
+1.0.0-rc.5
+
+Steam sound pitch now follows locomotive mass compared with the stock locomotive the sound came from, the same way diesels already work. It used boiler size before. Your steam strength and pitch limits are kept, but the same setting can sound different, so check it.
+Prevent automatic primer by default. Invalid new paint choices fall back to compatible paint, with one shared choice for Passenger Jobs consists.
+Loaded doors, cabs and outside controls now change with the body when a CCL vehicle is repainted, including to and from Primer. Separate switch, on by default.
+DV People waiting and getting-off points now work at stations where DoubleTrack, or another mod, has renamed the platform track. Before, no conductor appeared and nobody boarded there. Separate switch, on by default.
+Rebuilt Bogie Visual Smoothing. It now smooths the stepped turning of the game's rail guide, and works at low speed as well as high.
+Bogie smoothing no longer copies vehicle meshes, which was costing a large part of each frame in busy yards. Only moving vehicles within about 50 m are touched, and only while the player's view is drawn.
+Bogie parts hidden or repainted by other mods, including Rearranged S060 tender gear, are drawn as those mods leave them. Couplers, buffers and hoses stay native.
+
 1.0.0-rc.4 — Initial public release candidate
 
 Public release candidate with eight independently switchable feature groups.
@@ -108,4 +118,4 @@ Install through Unity Mod Manager. Remove standalone copies of the included fixe
 This is an RC; locomotive/mod coverage varies and multiplayer compatibility is not established.
 
 SHORT FILE DESCRIPTION
-Initial public beta. Install the ZIP through Unity Mod Manager. All features have independent switches; additional mods are required only for their related fixes. See the main description for compatibility and restart notes.
+Public beta. Install the ZIP through Unity Mod Manager. All features have independent switches; additional mods are required only for their related fixes. See the main description for compatibility and restart notes.

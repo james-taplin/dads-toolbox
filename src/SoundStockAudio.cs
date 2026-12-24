@@ -8,7 +8,6 @@ using System.Text;
 using DV.ModularAudioCar;
 using DV.Simulation.Ports;
 using DV.ThingTypes;
-using LocoSim.Definitions;
 using UnityEngine;
 using UnityEngine.Audio;
 using UObject = UnityEngine.Object;
@@ -23,7 +22,7 @@ namespace DadsToolbox.LocoSound
         {
             internal int Mask;
             internal string Id, Name;
-            internal double Mass, Area;
+            internal double Mass;
             internal TrainCarType_v2 Type;
         }
 
@@ -63,7 +62,6 @@ namespace DadsToolbox.LocoSound
         internal readonly List<Donor> Donors = new List<Donor>();
         internal readonly Dictionary<AudioClip, ClipInfo> Clips = new Dictionary<AudioClip, ClipInfo>();
         internal int AllDonors;
-        internal double Area060, Area282;
 
         private readonly HashSet<AudioMixerGroup> cabGroups = new HashSet<AudioMixerGroup>();
         private readonly Dictionary<string, int> modules = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -77,7 +75,7 @@ namespace DadsToolbox.LocoSound
         {
             Donors.Clear(); Clips.Clear(); cabGroups.Clear(); modules.Clear();
             cabinModules.Clear(); exteriorModules.Clear(); sharedManagers.Clear();
-            AllDonors = 0; Area060 = Area282 = 0;
+            AllDonors = 0;
         }
 
         internal bool Load()
@@ -97,16 +95,12 @@ namespace DadsToolbox.LocoSound
             foreach (var livery in native)
             {
                 int mask = 1 << Donors.Count;
-                var boiler = livery.prefab.GetComponentInChildren<BoilerDefinition>(true);
-                double area = boiler ? PitchRules.Area(boiler.diameter, boiler.length) : 0;
                 var donor = new Donor
                 {
                     Mask = mask, Id = livery.id, Name = DisplayName(livery.id),
-                    Mass = livery.parentType.mass, Area = area, Type = livery.parentType
+                    Mass = livery.parentType.mass, Type = livery.parentType
                 };
                 Donors.Add(donor); AllDonors |= mask;
-                if (livery.id == "LocoS060") Area060 = area;
-                if (livery.id == "LocoS282A" || livery.id == "LocoS282B") Area282 = area;
                 CaptureCabGroups(livery.parentType.audioPrefab);
             }
 

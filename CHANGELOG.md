@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased — 1.0.0-rc.5
+## [1.0.0-rc.5](https://github.com/james-taplin/dads-toolbox/releases/tag/1.0.0-rc.5) — 24 December 2026
 
+- Steam sound pitch now follows locomotive mass compared with the stock locomotive the sound came from, the same way diesels already work. It used boiler size before. Your steam strength and pitch limits are kept, but the same setting can sound different, so check it.
 - Prevent automatic primer by default. Invalid new paint choices fall back to compatible paint, with one shared choice for Passenger Jobs consists.
 - Loaded doors, cabs and outside controls now change with the body when a CCL vehicle is repainted, including to and from Primer. Separate switch, on by default.
 - DV People waiting and getting-off points now work at stations where DoubleTrack, or another mod, has renamed the platform track. Before, no conductor appeared and nobody boarded there. Separate switch, on by default.

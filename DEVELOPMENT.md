@@ -1,6 +1,6 @@
 # Development checkout
 
-Use the repository root for builds. The current source is 1.0.0-rc.5. The public rc.4 download and its historical validation describe an earlier build.
+Use the repository root for builds. The current source and public prerelease are 1.0.0-rc.5. Earlier validation files describe earlier builds.
 
 From PowerShell 7 with the installed game assemblies and .NET SDK available, run these from the root.
 

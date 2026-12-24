@@ -29,14 +29,10 @@ namespace DadsToolbox.LocoSound
         public static bool NeedsRefresh(SoundKind kind, bool eligible, bool capturedNativeInput, double targetMultiplier, double appliedMultiplier)
             => kind != SoundKind.CabEquipment && eligible && capturedNativeInput && (targetMultiplier != 1 || appliedMultiplier != 1);
         public static bool Valid(double value) => !double.IsNaN(value) && !double.IsInfinity(value) && value > 0;
-        public static double Area(double diameter, double length) => Valid(diameter) && Valid(length) ? Math.PI * diameter * length : 0;
-        public static bool Matches(double area, double baseline) => Valid(area) && Valid(baseline) && Math.Abs(area - baseline) <= baseline * 0.01;
-        public static bool Eligible(double area, double stock060, double stock282, bool stockIdentity, int stockSteamClips)
-            => !stockIdentity && stockSteamClips > 0 && Valid(area) && Valid(stock060) && Valid(stock282);
-        // Match size only against the selected sound donor. A CCL engine can
-        // match one stock boiler while borrowing sounds from the other.
-        public static double Multiplier(double area, double baseline, double strength, double floor, double ceiling = 2)
-            => MassMultiplier(area, baseline, strength, floor, ceiling);
+        public static bool Matches(double mass, double baseline) => Valid(mass) && Valid(baseline) && Math.Abs(mass - baseline) <= baseline * 0.01;
+        // Steam and non-steam share this rule with their own strength and caps.
+        // Compare mass only with the selected sound donor: a CCL engine can
+        // weigh the same as one stock locomotive while borrowing another's sounds.
         public static double MassMultiplier(double mass, double baseline, double strength, double floor, double ceiling)
         {
             if (!Valid(mass) || !Valid(baseline) || double.IsNaN(strength) || double.IsInfinity(strength)) return 1;

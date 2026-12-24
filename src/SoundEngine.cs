@@ -83,7 +83,7 @@ namespace DadsToolbox.LocoSound
         {
             bool before = GUI.changed;
             GUI.changed = false;
-            GUILayout.Label("Steam: boiler barrel area. Smaller than the sound donor = higher pitch; larger = lower.");
+            GUILayout.Label("Steam: configured empty locomotive mass. Lighter than the sound donor = higher pitch; heavier = lower.");
             GUILayout.Label($"Steam effect strength: {Config.Strength * 100:F1}%   (0% = unchanged; 100% = normal)");
             Config.Strength = GUILayout.HorizontalSlider(Config.Strength, 0, 10);
             GUILayout.BeginHorizontal();
@@ -93,7 +93,7 @@ namespace DadsToolbox.LocoSound
             Config.MinimumPitch = GUILayout.HorizontalSlider(Config.MinimumPitch, 0.1f, 1);
             GUILayout.Label($"Steam upper pitch cap: {Config.MaximumPitch * 100:F0}% of original");
             Config.MaximumPitch = GUILayout.HorizontalSlider(Config.MaximumPitch, 1, 3);
-            GUILayout.Label($"Half / twice donor boiler area: {PitchRules.Multiplier(.5, 1, Config.Strength, Config.MinimumPitch, Config.MaximumPitch):F3}x / {PitchRules.Multiplier(2, 1, Config.Strength, Config.MinimumPitch, Config.MaximumPitch):F3}x pitch");
+            GUILayout.Label($"Half / twice donor mass: {PitchRules.MassMultiplier(.5, 1, Config.Strength, Config.MinimumPitch, Config.MaximumPitch):F3}x / {PitchRules.MassMultiplier(2, 1, Config.Strength, Config.MinimumPitch, Config.MaximumPitch):F3}x pitch");
             GUILayout.Space(8);
             GUILayout.Label("Diesel / hydraulic / mechanical / electric: configured empty locomotive mass.");
             GUILayout.Label($"Diesel / non-steam effect strength: {Config.NonSteamStrength * 100:F1}%   (heavier = lower; lighter = higher)");
@@ -273,7 +273,7 @@ namespace DadsToolbox.LocoSound
                 }
             }
             if (!engine.Stock) DirectAudio.DiscoverHierarchy(engine, Catalogue, hierarchy);
-            string key = engine.StockClips + ":" + engine.Area + ":" + engine.Mass;
+            string key = engine.StockClips + ":" + engine.Mass;
             if (!DescribedCars.TryGetValue(car, out var described) || described != key)
             {
                 DescribedCars[car] = key;
@@ -294,9 +294,8 @@ namespace DadsToolbox.LocoSound
 
         private static Engine RegisterEngine(TrainAudio audio, TrainCar car)
         {
-            var boiler = car.GetComponentInChildren<BoilerDefinition>(true);
-            var engine = new Engine { Car = car, Audio = audio, Steam = boiler,
-                Area = boiler ? PitchRules.Area(boiler.diameter, boiler.length) : 0,
+            // The boiler only selects the steam strength, caps and sound options.
+            var engine = new Engine { Car = car, Audio = audio, Steam = car.GetComponentInChildren<BoilerDefinition>(true),
                 Mass = car.carLivery.parentType.mass, Stock = !IsCcl(car.carLivery.parentType) };
             ByAudio[audio] = engine; Roots[audio.transform] = engine; Roots[car.transform] = engine;
             if (car.interior) Roots[car.interior] = engine;
@@ -429,8 +428,7 @@ namespace DadsToolbox.LocoSound
             }
             var matches = Catalogue.Donors.Where(d => (d.Mask & donors) != 0).ToArray();
             // Shared recordings with identical relevant baselines have an identical result.
-            if (matches.Length > 0 && matches.All(d => (!engine.Steam || (d.Area > 0) == (matches[0].Area > 0)) && Math.Abs((engine.Steam && d.Area > 0 ? d.Area : d.Mass) -
-                (engine.Steam && matches[0].Area > 0 ? matches[0].Area : matches[0].Mass)) < 0.0001))
+            if (matches.Length > 0 && matches.All(d => Math.Abs(d.Mass - matches[0].Mass) < 0.0001))
             { engine.ResolvedDonors[key] = matches[0]; return matches[0]; }
             engine.Ambiguous = true;
             engine.ResolvedDonors[key] = null;
@@ -443,14 +441,7 @@ namespace DadsToolbox.LocoSound
             if (engine.Steam && (!Selected(kind) || (loop && !Config.ChuffLoops))) return 1;
             var donor = ResolveDonor(engine, donors, moduleDonors);
             if (donor == null) return 1;
-            if (engine.Steam)
-            {
-                if (donor.Area > 0)
-                {
-                    return (float)PitchRules.Multiplier(engine.Area, donor.Area, Config.Strength, Config.MinimumPitch, Config.MaximumPitch);
-                }
-                return (float)PitchRules.MassMultiplier(engine.Mass, donor.Mass, Config.Strength, Config.MinimumPitch, Config.MaximumPitch);
-            }
+            if (engine.Steam) return (float)PitchRules.MassMultiplier(engine.Mass, donor.Mass, Config.Strength, Config.MinimumPitch, Config.MaximumPitch);
             return (float)PitchRules.MassMultiplier(engine.Mass, donor.Mass, Config.NonSteamStrength, Config.NonSteamMinimumPitch, Config.NonSteamMaximumPitch);
         }
         private static bool Selected(SoundKind kind)
@@ -619,8 +610,8 @@ namespace DadsToolbox.LocoSound
         private static string Describe(Engine e)
         {
             string name = e.Car && e.Car.carLivery ? e.Car.carLivery.id : "destroyed";
-            string metric = e.Steam ? $"barrel area {e.Area:F2} m²" : $"configured mass {e.Mass / 1000:F2} t";
-            string reason = e.Stock ? "protected: vanilla / non-CCL" : !PitchRules.Valid(e.Steam ? e.Area : e.Mass) ? "invalid metric: unchanged" :
+            string metric = $"{(e.Steam ? "steam" : "non-steam")}, configured mass {e.Mass / 1000:F2} t";
+            string reason = e.Stock ? "protected: vanilla / non-CCL" : !PitchRules.Valid(e.Mass) ? "invalid mass: unchanged" :
                 e.StockClips == 0 ? "no stock clips discovered yet" : e.Ambiguous ? "shared donor ambiguous: choose a donor below" : "default exterior audio eligible";
             return $"{name}: {metric}; {e.StockClips} stock clip matches, {e.LayerCount} layers; {reason}.";
         }
@@ -634,7 +625,7 @@ namespace DadsToolbox.LocoSound
                 sb.AppendLine("Incompatible with Zeibach's Sounds (ZSounds).");
                 sb.AppendLine($"Enabled={Enabled}; strength={Config.Strength}; floor={Config.MinimumPitch}; ceiling={Config.MaximumPitch}; allSounds={Config.AllSounds}; sharedDonor={Config.SharedDonor}");
                 sb.AppendLine($"NonSteamStrength={Config.NonSteamStrength}; floor={Config.NonSteamMinimumPitch}; ceiling={Config.NonSteamMaximumPitch}");
-                foreach (var donor in Catalogue.Donors) sb.AppendLine($"Donor {donor.Mask}: {donor.Id}; mass={donor.Mass:F2}kg; barrelArea={donor.Area:F2}m²");
+                foreach (var donor in Catalogue.Donors) sb.AppendLine($"Donor {donor.Mask}: {donor.Id}; mass={donor.Mass:F2}kg");
                 foreach (var engine in Engines) sb.AppendLine(Describe(engine));
                 foreach (var item in Layers)
                 {
@@ -654,7 +645,7 @@ namespace DadsToolbox.LocoSound
 
         internal sealed class Engine
         {
-            public TrainCar Car; public TrainAudio Audio; public double Area, Mass;
+            public TrainCar Car; public TrainAudio Audio; public double Mass;
             public bool Stock, Steam, Ambiguous, PitchLogged; public int StockClips, LayerCount;
             public readonly Dictionary<int, int> Votes = new Dictionary<int, int>();
             public readonly Dictionary<long, StockAudio.Donor> ResolvedDonors = new Dictionary<long, StockAudio.Donor>();
