@@ -19,13 +19,13 @@ public static class CombinedChecks
     static int controlConfigureCalls;
     static void CountControlConfigure() { controlConfigureCalls++; }
     static readonly List<string> report = new List<string>();
-    static readonly string[] Flags = { "SkinDamageFix", "SkinRegistrationFix", "DoubleTrackSignClearance", "HudGuard", "CclControlFix", "LocoSoundPitch", "SmokeFix", "BogieVisualSmoothing", "ChuffFix", "PreventAutomaticPrimer", "LoadedPartRepaintFix" };
-    static readonly string[] ModuleFields = { "skinDamage", "skinRegistration", "signs", "hud", "controls", "sound", "smoke", "bogies", "chuffs", "automaticPrimer", "partRepaint" };
+    static readonly string[] Flags = { "SkinDamageFix", "SkinRegistrationFix", "DoubleTrackSignClearance", "HudGuard", "CclControlFix", "LocoSoundPitch", "SmokeFix", "BogieVisualSmoothing", "ChuffFix", "PreventAutomaticPrimer", "LoadedPartRepaintFix", "PlatformTrackFix" };
+    static readonly string[] ModuleFields = { "skinDamage", "skinRegistration", "signs", "hud", "controls", "sound", "smoke", "bogies", "chuffs", "automaticPrimer", "partRepaint", "platformTracks" };
     static readonly string[] Owners = {
         "jimtaplin.derailvalley.toolbox.skindamage", "jimtaplin.derailvalley.toolbox.skinregistration",
         "jimtaplin.derailvalley.toolbox.hudguard",
         "jimtaplin.derailvalley.toolbox.cclcontrols", "jimtaplin.derailvalley.toolbox.locosoundpitch",
-        "jimtaplin.derailvalley.toolbox.smoke", "jimtaplin.derailvalley.toolbox.chufffix", AutomaticPrimerFix.HarmonyId, LoadedPartRepaintFix.HarmonyId };
+        "jimtaplin.derailvalley.toolbox.smoke", "jimtaplin.derailvalley.toolbox.chufffix", AutomaticPrimerFix.HarmonyId, LoadedPartRepaintFix.HarmonyId, PlatformTrackFix.HarmonyId };
     static readonly Dictionary<string, int> CleanupCalls = new Dictionary<string, int>();
     const BindingFlags BF = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
     public static int Main(string[] args)
@@ -54,7 +54,7 @@ public static class CombinedChecks
         var parent = Entry("DadsToolbox", Path.Combine(output, "Mods", "DadsToolbox"));
         var asm = typeof(DadsToolbox.Main).Assembly;
         Check(asm.GetName().Name == "DadsToolbox", "one parent assembly identity");
-        string[] forbidden = { "SkinManagerMod", "CCL.Importer", "CCL.Types", "DoubleTrack", "HeadsUpDisplay", "SteamSizePitch", "DVCCLControlFix", "CCLSmokeFix", "HUDGuard", "H6FTrainsetFix", "DVLocoBogieVisuals", "MultiCylinderChuffFix", "PassengerJobs", "PassengerJobs.Skins" };
+        string[] forbidden = { "SkinManagerMod", "CCL.Importer", "CCL.Types", "DoubleTrack", "HeadsUpDisplay", "SteamSizePitch", "DVCCLControlFix", "CCLSmokeFix", "HUDGuard", "H6FTrainsetFix", "DVLocoBogieVisuals", "MultiCylinderChuffFix", "PassengerJobs", "PassengerJobs.Skins", "DV_People" };
         Check(!asm.GetReferencedAssemblies().Any(a => forbidden.Contains(a.Name)), "optional mod assemblies are not hard assembly references");
         Check(Owners.Distinct().Count() == Owners.Length, "all patching features reserve distinct owner IDs");
         Check(asm.GetType("DadsToolbox.H6F.H6FModule") == null, "retired H6F module is absent from shipped DLL");
@@ -201,7 +201,7 @@ public static class CombinedChecks
             Check(!(bool)GetProperty(ParentField("sound"), "Active") && ((string)GetProperty(ParentField("sound"), "Status")).Contains("CCL"), "Loco Sound Pitch waits for optional CCL without touching native audio");
             Check(!(bool)GetProperty(ParentField("smoke"), "Active") && ((string)ParentField("smokeStatus")).Contains("CCL"), "CCL smoke waits for optional CCL");
             Check(ParentSubscriptions() == 1, "only the parent owns the dependency listener");
-            foreach (string id in new[] { "DVCustomCarLoader", "HeadsUpDisplay_994", "SkinManagerMod", "DoubleTrack" })
+            foreach (string id in new[] { "DVCustomCarLoader", "HeadsUpDisplay_994", "SkinManagerMod", "DoubleTrack", "DV_People" })
             {
                 var mod = Entry(id, Path.Combine(output, "inactive", id)); mod.Enabled = true;
                 UnityModManager.modEntries.Add(mod);
@@ -236,7 +236,7 @@ public static class CombinedChecks
             fixture.Patch(typeof(DadsToolbox.Main).GetMethod("Cleanup", BF), prefix: new HarmonyMethod(typeof(CombinedChecks).GetMethod("ObserveCleanup", BF)));
             bool result = parent.OnToggle(parent, false);
             Check(!result, "parent propagates a failed first-module cleanup result");
-            var cleanupNames = new[] { "HUD Guard", "CCL Control Fix", "Loco Sound Pitch", "CCL Smoke Fix", "Skin damage", "Skin registration", "DoubleTrack signs", "Bogie Visual Smoothing", "Chuff Fix", "Prevent automatic primer", "Loaded part repaint" };
+            var cleanupNames = new[] { "HUD Guard", "CCL Control Fix", "Loco Sound Pitch", "CCL Smoke Fix", "Skin damage", "Skin registration", "DoubleTrack signs", "Bogie Visual Smoothing", "Chuff Fix", "Prevent automatic primer", "Loaded part repaint", "DV People platform points" };
             Check(cleanupNames.All(f => CleanupCalls.ContainsKey(f) && CleanupCalls[f] == 1), "failed HUD cleanup still attempts every other module cleanup exactly once");
             Check(!(bool)ParentField("enabled") && ToolboxPatchCount() == 0, "failed disable remains internally suspended instead of silently resuming work");
             Check(Flags.All(f => !GetFlag(ParentField("settings"), f)), "cleanup failure preserves every saved preference");

@@ -4,6 +4,7 @@
 
 - Prevent automatic primer by default. Invalid new paint choices fall back to compatible paint, with one shared choice for Passenger Jobs consists.
 - Loaded doors, cabs and outside controls now change with the body when a CCL vehicle is repainted, including to and from Primer. Separate switch, on by default.
+- DV People waiting and getting-off points now work at stations where DoubleTrack, or another mod, has renamed the platform track. Before, no conductor appeared and nobody boarded there. Separate switch, on by default.
 - Rebuilt Bogie Visual Smoothing. It now smooths the stepped turning of the game's rail guide, and works at low speed as well as high.
 - Bogie smoothing no longer copies vehicle meshes, which was costing a large part of each frame in busy yards. Only moving vehicles within about 50 m are touched, and only while the player's view is drawn.
 - Bogie parts hidden or repainted by other mods, including Rearranged S060 tender gear, are drawn as those mods leave them. Couplers, buffers and hoses stay native.

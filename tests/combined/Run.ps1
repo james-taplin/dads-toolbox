@@ -30,7 +30,7 @@ if ($taskText -notmatch 'RESULT: (\d+) passed, 0 failed\.') { throw 'Combined pa
     toolbox = Get-FileHash -LiteralPath $taskBinary | Select-Object Path,Hash
     inputs = @(@($taskReferences) + @($taskSource,$PSCommandPath,$taskCompiler) | ForEach-Object { Get-FileHash -LiteralPath $_ | Select-Object Path,Hash })
     verdict = Get-FileHash -LiteralPath $taskVerdict | Select-Object Path,Hash
-    scope = 'Exact combined DLL parent, eleven independent preferences/all 2048 native UMM XML combinations, older Toolbox settings and nested sound values, sole callback/event ownership, off/disabled and optional dependency-waiting lifecycles, recreation, all eleven cleanup attempts and foreign-owner preservation. Active vanilla-capable bogie and Chuff runtimes are validated separately in Unity; no native Unity/game/audio execution in this suite.'
+    scope = 'Exact combined DLL parent, twelve independent preferences/all 4096 native UMM XML combinations, older Toolbox settings and nested sound values, sole callback/event ownership, off/disabled and optional dependency-waiting lifecycles, recreation, all twelve cleanup attempts and foreign-owner preservation. Active vanilla-capable bogie and Chuff runtimes are validated separately in Unity; no native Unity/game/audio execution in this suite.'
 } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $taskEvidence 'receipt.json') -Encoding utf8
 Write-Output "Recorded combined parent validation for $((Get-FileHash -LiteralPath $taskBinary).Hash)"
 

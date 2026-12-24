@@ -28,6 +28,10 @@ Some corrections modify vehicles or signs already loaded into the world. Restart
 
 Update to 0.4.3-dev or newer. Sign clearance now waits while the railway loads and resumes automatically. For another reported scanning error, try **Re-scan signs** and include the error from Player.log if it persists.
 
+## No conductor or passengers at a station
+
+With DV People 3.1.1, check that **DV People: platform points on renamed tracks** is active, then restart. Stop with the middle of the train near the middle of the platform and stay in the cab. If it still fails, tick **Log each corrected platform point**, restart, and include the station name and Player.log in your report.
+
 ## Reporting a problem
 
 Include the Toolbox, game and relevant mod versions, steps to reproduce, and Player.log messages around the failure. Mention which locomotive or map location is affected.

@@ -43,21 +43,21 @@ foreach ($taskCheck in $taskValidation.checks) {
     $taskSummedPassed += [int]$taskCheck.passed
     $taskSummedFailed += [int]$taskCheck.failed
 }
-if ($taskValidation.passed -ne $taskSummedPassed -or $taskValidation.failed -ne $taskSummedFailed -or $taskValidation.checks.Count -ne 12) {
-    throw 'Packaged validation must contain all twelve suites and correct aggregate totals.'
+if ($taskValidation.passed -ne $taskSummedPassed -or $taskValidation.failed -ne $taskSummedFailed -or $taskValidation.checks.Count -ne 13) {
+    throw 'Packaged validation must contain all thirteen suites and correct aggregate totals.'
 }
 if (($taskChecked | Where-Object entry -CEQ 'DadsToolbox/DadsToolbox.dll').sha256 -ne $taskActualBinary) { throw 'Packaged DLL differs from build.' }
 $taskInfo = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'Info.json') | ConvertFrom-Json
 $expectedVersion = $taskInfo.Version + $(if ($ReleaseSuffix) { '-' + $ReleaseSuffix } else { '' })
 if ((Get-Item (Join-Path $PSScriptRoot 'build/DadsToolbox.dll')).VersionInfo.ProductVersion -cne $expectedVersion) { throw 'Release suffix differs from compiled version.' }
 if ($taskInfo.EntryMethod -ne 'DadsToolbox.Main.Load' -or $taskInfo.Id -ne 'DadsToolbox') { throw 'Unexpected UMM identity.' }
-foreach ($taskOptional in @('SkinManagerMod','DoubleTrack','DVCustomCarLoader','HeadsUpDisplay_994','ZSounds','PassengerJobs')) {
+foreach ($taskOptional in @('SkinManagerMod','DoubleTrack','DVCustomCarLoader','HeadsUpDisplay_994','ZSounds','PassengerJobs','DV_People')) {
     if ($taskInfo.Requirements -contains $taskOptional) { throw "Optional dependency became a required dependency: $taskOptional" }
 }
-$taskModules = @('SkinDamageFix','SkinRegistrationFix','LoadedPartRepaintFix','PreventAutomaticPrimer','DoubleTrackSigns','HudGuard','CclControlFix','LocoSoundPitch','SmokeFix','BogieVisualSmoothing','ChuffFix')
+$taskModules = @('SkinDamageFix','SkinRegistrationFix','LoadedPartRepaintFix','PreventAutomaticPrimer','DoubleTrackSigns','HudGuard','CclControlFix','LocoSoundPitch','SmokeFix','BogieVisualSmoothing','ChuffFix','PlatformTrackFix')
 if ($taskValidation.version -ne $taskInfo.Version -or $taskValidation.modules.Count -ne $taskModules.Count -or
-    @($taskModules | Where-Object { $_ -cnotin $taskValidation.modules }).Count -ne 0) { throw 'Validation does not describe all eleven current internal modules.' }
-foreach ($taskSuite in @('combined','primer','hud','smoke','controls','sound','bogies','chuff')) {
+    @($taskModules | Where-Object { $_ -cnotin $taskValidation.modules }).Count -ne 0) { throw 'Validation does not describe all twelve current internal modules.' }
+foreach ($taskSuite in @('combined','primer','platform-tracks','hud','smoke','controls','sound','bogies','chuff')) {
     $taskChecks = @($taskValidation.checks | Where-Object id -CEQ $taskSuite)
     $taskReceiptPath = Join-Path $PSScriptRoot ('evidence\' + $taskSuite + '\receipt.json')
     if ($taskChecks.Count -ne 1 -or $taskChecks[0].failed -ne 0 -or $taskChecks[0].passed -le 0 -or

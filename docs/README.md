@@ -15,6 +15,7 @@ Each fix has its own switch in Unity Mod Manager. Its status tells you whether i
 | Loaded door and control repaint | Skin Manager 4.4.1 |
 | Embedded-skin registration | Skin Manager 4.4.1 and CCL 3.1.9 or newer |
 | Sign clearance | DoubleTrack 2.1.1 |
+| DV People platform points | DV People 3.1.1. DoubleTrack is not required. |
 | Bogie Visual Smoothing | No additional mod; supports vanilla and CCL stock |
 | Chuff Fix | No additional mod; supports vanilla and CCL steam locomotives |
 
@@ -24,6 +25,7 @@ Embedded-skin registration has been checked with CCL 3.1.11. Newer CCL versions 
 
 - **Sound pitch:** steam scales by boiler barrel area; diesel and other non-steam locomotives scale by empty mass. Smaller/lighter than the sound donor gives higher pitch; larger/heavier gives lower pitch. Each has separate lower and upper pitch caps and an effect-strength percentage. A 100% pitch cap means original pitch; 0% strength disables the effect, 100% is normal strength, and higher values make it stronger. Existing settings keep their meaning. The fix targets native exterior audio; stock locomotives, cab audio and custom recordings are protected.
 - **Sign clearance:** choose the minimum horizontal clearance and maximum movement. Defaults are 2 m and 8 m. Tracks on clearly separate levels are ignored. Use **Re-scan signs** after changing clearance settings.
+- **DV People platform points:** ties waiting and getting-off points to the track beside them when their saved track is missing or more than 15 m away. Points close to their saved track stay as they are, and DV People's saved files are not changed. The log gives the number corrected each time a world loads. Tick **Log each corrected platform point** for the track names.
 - **Bogie Visual Smoothing:** turns the drawn bogies of nearby moving vehicles to a smoothed rail heading, only while the player's view is drawn. Nothing is copied, and native physics, steering and animation are unchanged. **Refresh mapped bogie visuals** remaps loaded vehicles; **Write bogie coverage report** writes a manual snapshot. Its status shows the time the whole feature takes per frame.
 - **Chuff Fix:** uses each steam engine's native exhaust count and frequency, repeats existing recordings when a chuff bank is too short, and adapts recognised native running loops. Custom recordings and ash-loop behaviour are preserved. While Chuff Fix owns a rhythmic loop, Sound Pitch leaves its playback rate at native cadence; your Sound Pitch group preferences stay saved.
 - **Retry optional features:** retry a fix after resolving a dependency or reported error.
@@ -47,6 +49,7 @@ When updating Toolbox, keep its Settings.xml to preserve your preferences.
 | CCL Control Fix | Repairs stop and held momentary controls are released. Restart to fully restore changed vehicle controls and HUD data. |
 | CCL Smoke Fix | Future corrections stop. Restart to restore smoke already changed. |
 | Sign clearance | Future moves stop. Restart to restore signs already moved. |
+| DV People platform points | Points keep the track they were given until the world loads again. Restart after changing it. |
 | Embedded-skin registration | Future recovery stops. Skins already loaded remain available for the session. |
 | Prevent automatic primer | On by default. Changes future automatic choices only. Manual and saved paint stay as chosen. |
 | Skin scorch protection | Future skin reloads are unprotected. Enabling it cannot restore scorch already overwritten. |

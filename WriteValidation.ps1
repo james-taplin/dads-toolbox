@@ -34,7 +34,7 @@ foreach ($taskReceipt in @($taskNative,$taskSigns,$taskRegistration)) {
     if ((Get-FileHash -LiteralPath $taskReceipt.verdict).Hash -ne $taskReceipt.verdictSha256) { throw 'Native verdict changed after receipt.' }
 }
 $taskAdditional = @()
-foreach ($taskSuite in @('combined','primer','hud','smoke','controls','sound','bogies','chuff')) {
+foreach ($taskSuite in @('combined','primer','platform-tracks','hud','smoke','controls','sound','bogies','chuff')) {
     $taskReceiptPath = Join-Path $PSScriptRoot ('evidence\' + $taskSuite + '\receipt.json')
     $taskReceipt = Get-Content -Raw -LiteralPath $taskReceiptPath | ConvertFrom-Json
     if ($taskReceipt.toolbox.Hash -ne $taskHash -or $taskReceipt.exitCode -ne 0 -or
@@ -48,9 +48,9 @@ foreach ($taskSuite in @('combined','primer','hud','smoke','controls','sound','b
         }
     }
     $taskText = Get-Content -Raw -LiteralPath $taskReceipt.verdict.Path
-    if ($taskSuite -eq 'primer') {
+    if ($taskSuite -in @('primer','platform-tracks')) {
         if ($taskText -notmatch 'Checks: (\d+); failures: 0' -or [int]$Matches[1] -ne $taskReceipt.passed) {
-            throw 'Primer verdict differs from its receipt.'
+            throw "$taskSuite verdict differs from its receipt."
         }
     } elseif ($taskSuite -eq 'sound') {
         if ($taskText -notmatch 'Checks: (\d+); failures: 0') { throw 'Sound native verdict is not passing.' }
@@ -114,14 +114,15 @@ foreach ($taskCheck in $taskAdditional) { $taskAdditionalPassed += [int]$taskChe
 $taskValidation = [ordered]@{
     date = (Get-Date -Format yyyy-MM-dd); package = 'DadsToolbox'; version = $taskInfo.Version; status = 'release candidate; isolated integration verified; final live acceptance pending'
     binarySha256 = $taskHash; passed = $taskManagedPassed + $taskNativePassed + $taskSignsPassed + $taskRegistrationPassed + $taskAdditionalPassed; failed = 0
-    modules = @('SkinDamageFix','SkinRegistrationFix','LoadedPartRepaintFix','PreventAutomaticPrimer','DoubleTrackSigns','HudGuard','CclControlFix','LocoSoundPitch','SmokeFix','BogieVisualSmoothing','ChuffFix')
-    features = @('HUD Guard','CCL Control Fix','Loco Sound Pitch','Skin scorch protection','Embedded skin registration','Loaded door and control repaint','Prevent automatic primer','CCL Smoke Fix','DoubleTrack sign clearance','Bogie Visual Smoothing','Chuff Fix')
+    modules = @('SkinDamageFix','SkinRegistrationFix','LoadedPartRepaintFix','PreventAutomaticPrimer','DoubleTrackSigns','HudGuard','CclControlFix','LocoSoundPitch','SmokeFix','BogieVisualSmoothing','ChuffFix','PlatformTrackFix')
+    features = @('HUD Guard','CCL Control Fix','Loco Sound Pitch','Skin scorch protection','Embedded skin registration','Loaded door and control repaint','Prevent automatic primer','CCL Smoke Fix','DoubleTrack sign clearance','Bogie Visual Smoothing','Chuff Fix','DV People platform points')
     supportedOptionalDependencies = @([ordered]@{
         id = 'SkinManagerMod'; ummVersion = '4.4.1'; assemblyVersion = '4.2.0.0'
         sha256 = ($taskNative.inputs | Where-Object { $_.Path -like '*\SkinManagerMod\SkinManagerMod.dll' }).Hash
     }, [ordered]@{ id = 'DoubleTrack'; ummVersion = '2.1.1'; sha256 = ($taskSigns.inputs | Where-Object { $_.Path -like '*\DoubleTrack\DoubleTrack.dll' }).Hash },
     [ordered]@{ id = 'DVCustomCarLoader'; ummVersion = (Get-Content -LiteralPath ($taskRegistration.inputs | Where-Object { $_.Path -like '*\DVCustomCarLoader\Info.json' }).Path -Raw | ConvertFrom-Json).Version; minimumRegistrationVersion = '3.1.9'; registrationApiRequired = 'Exact static void SkinProvider.HandleModToggle(ModEntry,bool) and CarManager.HandleModToggled(ModEntry,bool)'; requiredFor = 'Embedded skin registration and CCL controls'; sha256 = ($taskRegistration.inputs | Where-Object { $_.Path -like '*\DVCustomCarLoader\CCL.Importer.dll' }).Hash },
     [ordered]@{ id = 'PassengerJobs'; ummVersion = '5.3.1'; requiredFor = 'Shared passenger paint only' },
+    [ordered]@{ id = 'DV_People'; ummVersion = '3.1.1'; requiredFor = 'Platform points on renamed tracks' },
     [ordered]@{ id = 'HeadsUpDisplay_994'; ummVersion = '1.1.2'; requiredFor = 'HUD Guard' })
     checks = @(
         [ordered]@{ passed = $taskManagedPassed; failed = 0; scope = $taskManaged.scope; evidence = 'evidence/managed/results/checks.txt' },
@@ -130,9 +131,9 @@ $taskValidation = [ordered]@{
         [ordered]@{ passed = $taskRegistrationPassed; failed = 0; unityVersion = $taskRegistration.unity; scope = $taskRegistration.scope; evidence = 'evidence/skin-startup/native-fixture-checks.txt' }
     ) + $taskAdditional
     sourceHashes = @($taskBuild.sources | ForEach-Object { [ordered]@{ path = 'src/' + [IO.Path]::GetFileName($_.Path); sha256 = $_.Hash } })
-    reproduced = 'Skin Manager scorch overwrite; loaded cab, door and control surfaces left in the old paint after a repaint; six embedded skin configs rejected before controlled CCL registration and automatically discovered after it with the fix; native DoubleTrack sign transform corrections.'
-    preserved = @('Native exploded flag and thresholds', 'Normal healthy paint application', 'Changed-while-disabled theme selection', 'Independent vehicle damage flags', 'Other Harmony patch owners', 'Sign height and facing', 'Unlisted objects', 'Desired options across dependencies/conflicts', 'Independent module lifecycle', 'Native per-engine chuff timing and saved Sound group preferences')
-    remaining = @('Full clean UMM/game boot with real embedded CCL pack and no companion', 'Actual CCL bundle import/full-game registration and startup acceptance', 'Real HUD force/power/slip and Unity speed acquisition', 'Rendered native smoke appearance', 'Live CCL controls including both Leader cabs/Rewired/focus/physics and releases', 'Listening acceptance of steam/non-steam sound, pooling, custom audio/cab exclusions and performance', 'External 4K skin transition and SM-disabled gameplay', 'DoubleTrack world-generation coroutine and real map traversal', 'Physical explosion and complete TrainCarExplosion orchestration', 'Real vehicle interior/exterior streaming', 'SaveManager save/reload', '5AT-specific actual appearance', 'Live repair UI and GUI', 'Chuff listening/real-pack acceptance including stock, compound, articulated and geared steam locomotives; crawl/loops/high speed/stop/reverse/slip/reload')
+    reproduced = 'Skin Manager scorch overwrite; loaded cab, door and control surfaces left in the old paint after a repaint; six embedded skin configs rejected before controlled CCL registration and automatically discovered after it with the fix; native DoubleTrack sign transform corrections; DV People platform points left without a track, or tied to a same-named track far away, after a rename.'
+    preserved = @('Native exploded flag and thresholds', 'Normal healthy paint application', 'Changed-while-disabled theme selection', 'Independent vehicle damage flags', 'Other Harmony patch owners', 'Sign height and facing', 'Unlisted objects', 'Desired options across dependencies/conflicts', 'Independent module lifecycle', 'DV People saved track names', 'Native per-engine chuff timing and saved Sound group preferences')
+    remaining = @('DV People conductor and boarding at real stations with DoubleTrack', 'Full clean UMM/game boot with real embedded CCL pack and no companion', 'Actual CCL bundle import/full-game registration and startup acceptance', 'Real HUD force/power/slip and Unity speed acquisition', 'Rendered native smoke appearance', 'Live CCL controls including both Leader cabs/Rewired/focus/physics and releases', 'Listening acceptance of steam/non-steam sound, pooling, custom audio/cab exclusions and performance', 'External 4K skin transition and SM-disabled gameplay', 'DoubleTrack world-generation coroutine and real map traversal', 'Physical explosion and complete TrainCarExplosion orchestration', 'Real vehicle interior/exterior streaming', 'SaveManager save/reload', '5AT-specific actual appearance', 'Live repair UI and GUI', 'Chuff listening/real-pack acceptance including stock, compound, articulated and geared steam locomotives; crawl/loops/high speed/stop/reverse/slip/reload')
     bogieReference = [ordered]@{ coverage = 'Smoothed rail heading, exact pose restoration, native fallbacks and vehicle selection with real game types on generated rail. No standalone baseline: smoothing no longer uses mesh copies. Real vehicle packs and live appearance and performance remain separate.' }
     chuffReference = [ordered]@{ version = '0.2.1'; sha256 = '6F9E29BA4FF3427B6E2B334FE6C97942E6382C63EA7D0DE30C8F9B8A2C63582A'; negativeControl = '0.2.0 reproduces 109 passes / 3 expected routing failures, excluded from candidate totals'; coverage = 'Source-linked adapter plus exact-DLL native Play Mode/PCM; no audible or real-pack acceptance.' }
     installed = $false; gameLaunched = $false; publiclyUploaded = $false

@@ -23,6 +23,8 @@ namespace DadsToolbox
         public bool DoubleTrackSignClearance = true;
         public bool BogieVisualSmoothing = true;
         public bool ChuffFix = true;
+        public bool PlatformTrackFix = true;
+        public bool LogPlatformTracks;
         public SignClearanceOptions SignClearance = new SignClearanceOptions();
         public SoundOptions Sound = new SoundOptions();
         public void Normalize()
@@ -44,6 +46,7 @@ namespace DadsToolbox
         private static LoadedPartRepaintFix partRepaint;
         private static AutomaticPrimerFix automaticPrimer;
         private static DoubleTrackSigns signs;
+        private static PlatformTrackFix platformTracks;
         private static HudGuardModule hud;
         private static SmokeFixModule smoke;
         private static ControlsModule controls;
@@ -51,7 +54,7 @@ namespace DadsToolbox
         private static BogieVisualModule bogies;
         private static ChuffFixModule chuffs;
         private static bool enabled, loaded, finalShutdownStarted;
-        private static string status, registrationStatus, repaintStatus, smokeStatus;
+        private static string status, registrationStatus, repaintStatus, smokeStatus, platformStatus;
         private static readonly Dictionary<string, string> faults = new Dictionary<string, string>();
 
         public static bool Load(UnityModManager.ModEntry modEntry)
@@ -67,6 +70,7 @@ namespace DadsToolbox
             partRepaint = new LoadedPartRepaintFix();
             automaticPrimer = new AutomaticPrimerFix();
             signs = new DoubleTrackSigns(settings.SignClearance, text => Log("DoubleTrack signs", text));
+            platformTracks = new PlatformTrackFix();
             hud = new HudGuardModule(text => Log("HUD Guard", text));
             smoke = new SmokeFixModule();
             controls = new ControlsModule(text => Log("CCL Control Fix", text));
@@ -95,6 +99,7 @@ namespace DadsToolbox
             Run("Loaded part repaint", ApplyPartRepaintSettings);
             Run("Prevent automatic primer", ApplyAutomaticPrimerSettings);
             Run("DoubleTrack signs", () => signs.Configure(settings.DoubleTrackSignClearance, enabled));
+            Run("DV People platform points", ApplyPlatformTrackSettings);
             Run("Bogie Visual Smoothing", () => bogies.Configure(settings.BogieVisualSmoothing, enabled));
             Run("Chuff Fix", () => chuffs.Configure(settings.ChuffFix, enabled));
         }
@@ -193,6 +198,24 @@ namespace DadsToolbox
                 text => Log("Prevent automatic primer", text));
         }
 
+        private static void ApplyPlatformTrackSettings()
+        {
+            PlatformTrackFix.LogEach = settings.LogPlatformTracks;
+            var people = UnityModManager.FindMod("DV_People");
+            string reason = !enabled ? "Toolbox disabled" : !settings.PlatformTrackFix ? "Off" : null;
+            if (reason == null && (people == null || !people.Loaded || !people.Active))
+                reason = "Inactive: DV People is absent or disabled.";
+            if (reason == null && people.Version != new Version(3, 1, 1))
+                reason = "Inactive: supported DV People version is 3.1.1; found " + people.Version + ".";
+            if (reason != null) platformTracks.Uninstall();
+            else
+            {
+                platformTracks.Install(people.Assembly, text => Log("DV People platform points", text));
+                reason = platformTracks.Status;
+            }
+            if (platformStatus != reason) { platformStatus = reason; Log("DV People platform points", reason); }
+        }
+
         private static void OnDependencyToggle(UnityModManager.ModEntry mod, bool active)
         {
             if (!loaded || finalShutdownStarted || mod == null || mod.Info == null) return;
@@ -236,6 +259,7 @@ namespace DadsToolbox
             ok &= Cleanup("Skin registration", () => { skinRegistration.Uninstall(); registrationStatus = "Toolbox disabled"; return !skinRegistration.Active; });
             ok &= Cleanup("Loaded part repaint", () => { partRepaint.Uninstall(); repaintStatus = "Toolbox disabled"; return !partRepaint.Active; });
             ok &= Cleanup("Prevent automatic primer", () => { automaticPrimer.Uninstall("Toolbox disabled"); return !automaticPrimer.Active; });
+            ok &= Cleanup("DV People platform points", () => { platformTracks.Uninstall(); platformStatus = "Toolbox disabled"; return !platformTracks.Active; });
             ok &= Cleanup("DoubleTrack signs", () => {
                 if (final) signs.Unload(); else signs.Configure(settings.DoubleTrackSignClearance, false);
                 return !signs.Active;
@@ -263,6 +287,7 @@ namespace DadsToolbox
             if (enabled)
             {
                 Run("DoubleTrack signs", () => signs.Tick(Time.realtimeSinceStartup));
+                Run("DV People platform points", () => platformTracks.Tick());
                 Run("Loco Sound Pitch", () => sound.Tick(Time.realtimeSinceStartup));
             }
         }
@@ -292,6 +317,10 @@ namespace DadsToolbox
             settings.SignClearance.VerboseLogging = GUILayout.Toggle(settings.SignClearance.VerboseLogging, "Log each corrected sign");
             if (GUILayout.Button("Re-scan DoubleTrack signs")) Run("DoubleTrack signs", () => signs.Refresh());
             GUILayout.Label("Previously moved signs require restart for exact restoration.");
+            Option(ref settings.PlatformTrackFix, "DV People: platform points on renamed tracks", platformStatus, "DV People platform points");
+            GUILayout.Label("DV People ties its points to tracks as a world loads. Restart after changing this switch.");
+            bool logTracks = GUILayout.Toggle(settings.LogPlatformTracks, "Log each corrected platform point");
+            if (logTracks != settings.LogPlatformTracks) { settings.LogPlatformTracks = logTracks; ApplySettings(); }
             Option(ref settings.BogieVisualSmoothing, "Bogie Visual Smoothing", bogies.Status);
             GUILayout.Label("Smooths how nearby moving bogies are drawn; native steering, physics and animation are unchanged.");
             if (GUILayout.Button("Refresh mapped bogie visuals")) Run("Bogie Visual Smoothing", () => bogies.Refresh());
@@ -344,6 +373,7 @@ namespace DadsToolbox
                         case "Skin registration": skinRegistration.Uninstall(); return !skinRegistration.Active;
                         case "Loaded part repaint": partRepaint.Uninstall(); return !partRepaint.Active;
                         case "Prevent automatic primer": automaticPrimer.Uninstall(); return !automaticPrimer.Active;
+                        case "DV People platform points": platformTracks.Uninstall(); return !platformTracks.Active;
                         case "DoubleTrack signs": signs.Configure(settings.DoubleTrackSignClearance, false); return !signs.Active;
                         default: return true;
                     }

@@ -27,6 +27,7 @@ Dad's Toolbox brings together fixes and optional tweaks for Derail Valley. Each 
 [*][b]HUD Guard[/b] — Guards against certain invalid force, power and wheel-slip readings in the supported HeadsUpDisplay mod.
 [*][b]Skin Manager fixes[/b] — Preserves scorch during skin reloads and helps skins bundled with CCL vehicles register correctly, repaints loaded doors and controls with the body, and prevents automatic primer. These are four separate switches.
 [*][b]DoubleTrack sign clearance[/b] — Moves generated signs away from nearby tracks, with adjustable clearance and movement limits.
+[*][b]DV People platform points[/b] — Brings back the conductor and passengers at stations where DoubleTrack, or another mod, has renamed the platform track.
 [/list]
 
 [b]Requirements[/b]
@@ -38,6 +39,7 @@ Install Unity Mod Manager. The other mods are needed only for their related fixe
 [*]Skin Manager 4.4.1: scorch preservation. Embedded-skin registration also requires CCL 3.1.9 or newer; checked with 3.1.11.
 [*]HeadsUpDisplay 1.1.2: HUD Guard.
 [*]DoubleTrack 2.1.1: sign clearance.
+[*]DV People 3.1.1: platform points on renamed tracks.
 [*]Chuff Fix and Bogie Visual Smoothing need no additional mod.
 [/list]
 
@@ -73,6 +75,7 @@ Thanks to the creators and maintainers of the game, mod loader and supported mod
 • Katycat, Zeibach, Cbethax and Cruzer — Skin Manager.
 • Rinzler and Zeibach — HeadsUpDisplay.
 • Chump_the_Lump — DoubleTrack.
+• GrandpaPlayingGames — DV People.
 
 These credits acknowledge the tools and mods Toolbox works with. Their mods, locomotive models, textures and recordings are not included in this download.
 

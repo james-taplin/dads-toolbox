@@ -7,6 +7,7 @@ Katycat, Wiz and lassombra / Custom Car Loader;
 Katycat, Zeibach, Cbethax and Cruzer / Skin Manager;
 Rinzler and Zeibach / HeadsUpDisplay;
 Chump_the_Lump / DoubleTrack;
+GrandpaPlayingGames / DV People;
 
 AND:
 
